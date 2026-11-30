@@ -91,7 +91,7 @@ function PreviewStage({ hero, label }: { hero: GalleryMedia; label: string }) {
         aria-label={`Enlarge: ${hero.alt}`}
         className="relative block aspect-square w-full cursor-zoom-in overflow-clip outline-none focus-visible:ring-3 focus-visible:ring-ring/50 lg:max-h-[calc(100svh-var(--header-offset)-var(--spacing)*4)]"
       >
-        <img src={hero.src} alt={hero.alt} className="absolute inset-0 size-full object-contain mix-blend-multiply" />
+        <img src={hero.src} alt={hero.alt} className="absolute inset-0 size-full object-contain" />
         <Badge className="absolute bottom-2 left-4">{label}</Badge>
       </button>
       <ImageGalleryOverlay key={session} media={[hero]} open={open} onOpenChange={setOpen} startIndex={0} />

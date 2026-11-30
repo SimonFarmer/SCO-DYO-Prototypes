@@ -27,6 +27,7 @@ function Tile({
   eager,
   badge = true,
   onOpen,
+  multiply = true,
 }: {
   img: GalleryImage
   className?: string
@@ -34,13 +35,15 @@ function Tile({
   badge?: boolean
   /** Expandable gallery: clicking the photo opens it in the overlay (zoom-in cursor, as the PDP galleries) */
   onOpen?: () => void
+  /** Multiply the contained renders into the tile's fill (off in the full flows: it shows through the ring). */
+  multiply?: boolean
 }) {
   const photo = (
     <img
       src={img.src}
       alt={img.alt}
       loading={eager ? "eager" : "lazy"}
-      className={cn("size-full", img.fit === "contain" ? "object-contain p-10 mix-blend-multiply" : "object-cover")}
+      className={cn("size-full", img.fit === "contain" ? cn("object-contain p-10", multiply && "mix-blend-multiply") : "object-cover")}
     />
   )
   return (
@@ -81,7 +84,16 @@ const toMedia = (img: GalleryImage): GalleryMedia => ({
  * stay put bottom-left and fade with the swipe instead of sliding (same as Test 1 A's carousel).
  * `expandable`: a click (tap) on a photo opens the zoomable gallery overlay at it, as the PDP and stone step galleries.
  */
-export function ProductGallery({ images, expandable }: { images: GalleryImage[]; expandable?: boolean }) {
+export function ProductGallery({
+  images,
+  expandable,
+  multiply = true,
+}: {
+  images: GalleryImage[]
+  expandable?: boolean
+  /** Multiply blend on the contained renders (default on; the full flows turn it off). */
+  multiply?: boolean
+}) {
   const track = useRef<HTMLDivElement>(null)
   const [index, setIndex] = useState(0)
   /** Scroll position in slides (fractional mid-swipe), so the labels fade with the swipe. */
@@ -104,7 +116,7 @@ export function ProductGallery({ images, expandable }: { images: GalleryImage[];
     <>
       <div className="hidden grid-cols-2 gap-2 p-2 lg:grid">
         {images.map((img, i) => (
-          <Tile key={img.src} img={img} eager={i < 2} onOpen={openAt(i)} />
+          <Tile key={img.src} img={img} eager={i < 2} onOpen={openAt(i)} multiply={multiply} />
         ))}
       </div>
 
@@ -115,7 +127,7 @@ export function ProductGallery({ images, expandable }: { images: GalleryImage[];
           className="flex snap-x snap-mandatory overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
           {images.map((img, i) => (
-            <Tile key={img.src} img={img} eager={i === 0} badge={false} onOpen={openAt(i)} className="w-full shrink-0 snap-center" />
+            <Tile key={img.src} img={img} eager={i === 0} badge={false} onOpen={openAt(i)} multiply={multiply} className="w-full shrink-0 snap-center" />
           ))}
         </div>
         <GalleryNotes notes={images.map((img) => img.badge)} pos={pos} index={index} />
