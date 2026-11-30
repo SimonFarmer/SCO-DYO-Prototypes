@@ -321,7 +321,7 @@ export function AccordionStone() {
             ) : (
               <>
                 {/* Natural diamonds, plus lab-grown in the study; the rest show "not part of this test". */}
-                <StoneTypeToggle value={prefs.type} onChange={(type) => (stoneTypes.carries(type) ? update({ type }) : stoneTypes.notCarried())} />
+                <StoneTypeToggle fullNames={stoneTypes.fullNames} value={prefs.type} onChange={(type) => (stoneTypes.carries(type) ? update({ type }) : stoneTypes.notCarried())} />
                 <ShapeSelector value={sim.scope.shape} onChange={(shape) => update({ shape })} offered={shapesFor(prefs.type, prefs.gem)} />
                 {shopBy === "size" ? (
                   <>

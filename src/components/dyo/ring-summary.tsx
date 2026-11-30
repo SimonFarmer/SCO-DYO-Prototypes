@@ -133,7 +133,8 @@ export function RingSummary({
   const engravingSpecs = engraving && (
     <SpecRows rows={[["Style", engravingStyle?.name], ["Text", engraving.text]]} />
   )
-  const finalSale = (
+  // The full DYO flows drop the final-sale note: engraved rings can be buffed and returned.
+  const finalSale = flow ? null : (
     <p className="flex items-center gap-2 type-spec text-muted-foreground">
       <InfoIcon className="size-3.5 shrink-0" />
       Engraved items are final sale and non-returnable.

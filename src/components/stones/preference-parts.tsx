@@ -48,8 +48,23 @@ export function ConfigHeader({ title, aside }: { title: string; aside?: { label:
   )
 }
 
-/** Natural / Lab Grown / Gemstones (Figma "Stone Type Configuration"). */
-export function StoneTypeToggle({ value, onChange }: { value: StoneTypeId; onChange: (t: StoneTypeId) => void }) {
+/** Full stone-type names (the full DYO flows, opt-in via `fullNames`). */
+const FULL_TYPE_NAMES: Record<StoneTypeId, string> = {
+  natural: "Natural Diamonds",
+  lab: "Lab Grown Diamonds",
+  gemstone: "Colorful Gemstones",
+}
+
+/** Natural / Lab Grown / Gemstones (Figma "Stone Type Configuration"). `fullNames` spells them out in full. */
+export function StoneTypeToggle({
+  value,
+  onChange,
+  fullNames = false,
+}: {
+  value: StoneTypeId
+  onChange: (t: StoneTypeId) => void
+  fullNames?: boolean
+}) {
   const section = useSectionClass()
   return (
     <section className={section}>
@@ -65,11 +80,12 @@ export function StoneTypeToggle({ value, onChange }: { value: StoneTypeId; onCha
               aria-checked={on}
               onClick={() => onChange(t.id)}
               className={cn(
-                "flex h-10 min-w-0 flex-1 cursor-pointer items-center justify-center bg-primary-foreground px-2 type-label-xs text-primary",
+                "flex min-w-0 flex-1 cursor-pointer items-center justify-center bg-primary-foreground px-2 type-label-xs text-primary",
+                fullNames ? "min-h-10 py-1.5 text-center" : "h-10",
                 on ? "border-2 border-primary" : "border border-input hover:border-border",
               )}
             >
-              {t.label}
+              {fullNames ? FULL_TYPE_NAMES[t.id] : t.label}
             </button>
           )
         })}

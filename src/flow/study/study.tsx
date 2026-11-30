@@ -159,6 +159,8 @@ export function useFlowStoneTypes() {
   return {
     carries: (type: StoneTypeId) => type === "natural" || (study && type === "lab"),
     notCarried: () => notInTest(study ? "Gemstones" : "Lab-grown diamonds and gemstones"),
+    /** Every flow spells the type buttons out: Natural Diamonds, Lab Grown Diamonds, Colorful Gemstones. */
+    fullNames: true,
   }
 }
 
