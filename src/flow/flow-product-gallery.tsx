@@ -15,7 +15,7 @@ export function FlowProductGallery({ images }: { images: GalleryImage[] }) {
   const [hero] = images
   return (
     <MobileGalleryBar image={hero?.src ?? ""} imageAlt={hero?.alt ?? setting.name} title={setting.name} specs={[setting.metal, stone.title]}>
-      <ProductGallery images={images} expandable={study} />
+      <ProductGallery images={images} expandable={study} multiply={false} />
     </MobileGalleryBar>
   )
 }
