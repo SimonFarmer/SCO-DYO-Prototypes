@@ -16,6 +16,8 @@ export function StoreHome() {
   const notInTest = useNotInTest()
   const flowPath = useFlowPath()
   const flow = useFlow()
+  // The full DYO flows (Step by Step, Accordion) and the study's Flow A / B: "Browse All Rings" / "Take Our Style Quiz".
+  const fullFlow = !!flow
 
   return (
     <div className="min-h-svh bg-background">
@@ -57,14 +59,14 @@ export function StoreHome() {
                 window.scrollTo({ top: 0 })
               }}
             >
-              I Know What I Want
+              {fullFlow ? "Browse All Rings" : "I Know What I Want"}
             </Button>
             <Button
               variant="outline"
               className="w-full border-primary-foreground bg-transparent text-primary-foreground hover:bg-primary-foreground/10"
               onClick={() => notInTest("The Ring Finder Quiz")}
             >
-              Help Me Choose
+              {fullFlow ? "Take Our Style Quiz" : "Help Me Choose"}
             </Button>
           </div>
         </section>
