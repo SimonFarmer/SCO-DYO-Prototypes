@@ -12,6 +12,7 @@ import { useFlow, useMenuNavigation, useSiteNavigate } from "@/flow/flow-context
 import { useNotInTest } from "@/components/prototype/not-in-test"
 import { MegaMenu } from "@/components/site/mega-menu"
 import { useStickyOnIntent } from "@/components/site/use-sticky-on-intent"
+import { useIsDesktop } from "@/lib/hooks"
 import { cn, PAGE_MAX } from "@/lib/utils"
 
 import { NAV_LEVEL_1, PLP_PATH, STORE } from "@/data/plp"
@@ -65,17 +66,25 @@ export function SiteHeader({
   navigation = false,
   mobileHidden = false,
   contained = true,
+  staticOnPhones = false,
 }: {
   navigation?: boolean
   /** Cap the header's contents at the page max width (1680px); the bar itself stays full width. */
   contained?: boolean
   /** Hide the mobile logo bar (the homepage overlays its own logo on the hero). */
   mobileHidden?: boolean
+  /**
+   * Phones: the header isn't sticky and doesn't come back on scroll up; it scrolls away with the page (DYO Prototypes
+   * Refined, where the sticky image preview takes the top of the screen). Desktop keeps sticky-on-intent.
+   */
+  staticOnPhones?: boolean
 }) {
   const notInTest = useNotInTest()
   const siteNavigate = useSiteNavigate()
   const ref = useRef<HTMLElement>(null)
-  const visible = useStickyOnIntent(ref)
+  const isDesktop = useIsDesktop()
+  const sticky = !staticOnPhones || isDesktop
+  const visible = useStickyOnIntent(ref, sticky)
   const [menuOpen, setMenuOpen] = useState(false)
   // Prototype-only: in the full flows the logo returns to the index of prototypes (through the exit guard).
   // In the standalone tests it shows the not-in-test notice, so participants can't reach the list of every test.
@@ -112,7 +121,8 @@ export function SiteHeader({
       ref={ref}
       data-visible={visible}
       className={cn(
-        "sticky top-0 z-40 border-b border-border-subtle bg-background transition-transform duration-300 ease-out lg:border-b-0",
+        "top-0 z-40 border-b border-border-subtle bg-background transition-transform duration-300 ease-out lg:border-b-0",
+        sticky ? "sticky" : "relative",
         mobileHidden && "max-lg:hidden",
         !visible && "-translate-y-full",
       )}

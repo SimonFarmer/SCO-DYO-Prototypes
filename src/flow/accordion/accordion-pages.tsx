@@ -65,7 +65,8 @@ function AccordionFrame({
   /**
    * DYO Prototypes Refined (Figma 10207:188212), phones: the (compact) gallery sticks just under the header while the
    * panel scrolls, with the Figma shadow once it is stuck. The stack is a flex column so the gallery can stay stuck
-   * the whole length of the panel (a grid row would hold it to its own height). Desktop is unchanged.
+   * the whole length of the panel (a grid row would hold it to its own height), and the header scrolls away rather
+   * than coming back on scroll up. Desktop is unchanged.
    */
   stickyGallery?: boolean
 }) {
@@ -80,7 +81,7 @@ function AccordionFrame({
   // No jump to the top here: the panel scrolls the page to the current step (BuildPanel).
   return (
     <div className="min-h-svh bg-background">
-      <SiteHeader contained navigation />
+      <SiteHeader contained navigation staticOnPhones={stickyGallery} />
       <main className={PAGE_MAX}>
         {flow?.config.crumbs && (
           <div className={COLUMNS}>
