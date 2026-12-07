@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type ReactNode } from "react"
+import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react"
 import { Navigate, useLocation, useNavigate } from "react-router"
 import { ChatCircleIcon, EnvelopeSimpleIcon, HeartStraightIcon } from "@phosphor-icons/react"
 import { Assurances, DeliveryOptions as DyoDeliveryOptions } from "@/components/dyo/buy-actions"
@@ -53,11 +53,28 @@ import { RecommendationsSheet } from "./recommendations-sheet"
 const COLUMNS = "grid lg:grid-cols-[826fr_606fr] lg:gap-2"
 
 /** Header, the product breadcrumb, then gallery and panel side by side (stacked on phones), footer, mobile bar. */
-function AccordionFrame({ gallery, panel, galleryFull = true }: { gallery: ReactNode; panel: ReactNode; galleryFull?: boolean }) {
+function AccordionFrame({
+  gallery,
+  panel,
+  galleryFull = true,
+  stickyGallery = false,
+}: {
+  gallery: ReactNode
+  panel: ReactNode
+  galleryFull?: boolean
+  /**
+   * DYO Prototypes Refined (Figma 10207:188212), phones: the (compact) gallery sticks just under the header while the
+   * panel scrolls, with the Figma shadow once it is stuck. The stack is a flex column so the gallery can stay stuck
+   * the whole length of the panel (a grid row would hold it to its own height). Desktop is unchanged.
+   */
+  stickyGallery?: boolean
+}) {
   const flow = useFlow()
   const { settingId } = useRingBuild()
   const panelRef = useRef<HTMLDivElement>(null)
   const panelHeight = useElementHeight(panelRef)
+  const galleryRef = useRef<HTMLDivElement>(null)
+  const stuck = useStuck(galleryRef, stickyGallery)
   // No jump to the top here: the panel scrolls the page to the current step (BuildPanel).
   return (
     <div className="min-h-svh bg-background">
@@ -68,9 +85,18 @@ function AccordionFrame({ gallery, panel, galleryFull = true }: { gallery: React
             <Breadcrumb items={FLOW_CRUMBS.setting(settingId)} className="mx-2 bg-secondary" />
           </div>
         )}
-        <div className={COLUMNS}>
+        <div className={cn(COLUMNS, stickyGallery && "max-lg:flex max-lg:flex-col")}>
           {/* A single preview image stays in view while the panel scrolls; long galleries scroll beside a sticky panel. */}
-          <div className={cn(!galleryFull && "transition-[top] duration-300 ease-out lg:sticky lg:top-(--header-offset) lg:self-start lg:pb-8")}>{gallery}</div>
+          <div
+            ref={galleryRef}
+            className={cn(
+              !galleryFull && "transition-[top] duration-300 ease-out lg:sticky lg:top-(--header-offset) lg:self-start lg:pb-8",
+              stickyGallery && "max-lg:sticky max-lg:top-(--header-offset) max-lg:z-20 max-lg:transition-[top,box-shadow]",
+              stickyGallery && stuck && "max-lg:shadow-md",
+            )}
+          >
+            {gallery}
+          </div>
           <aside className="px-margin pt-8 pb-12 lg:px-14 lg:pt-5">
             {/* As the setting PDP's long-scroll buy form: when the panel is taller than the screen it scrolls with the
                 page until its bottom is in view, then sticks there while the gallery carries on scrolling. */}
@@ -92,6 +118,30 @@ function AccordionFrame({ gallery, panel, galleryFull = true }: { gallery: React
       <MobileBottomNav />
     </div>
   )
+}
+
+/** Phones: whether the sticky gallery is stuck under the header (its top at the header's bottom, page scrolled). */
+function useStuck(ref: RefObject<HTMLElement | null>, enabled: boolean) {
+  const [stuck, setStuck] = useState(false)
+  useEffect(() => {
+    if (!enabled) return
+    const root = document.documentElement
+    const update = () => {
+      const el = ref.current
+      if (!el) return
+      const header = parseFloat(getComputedStyle(root).getPropertyValue("--header-offset")) || 0
+      // The breadcrumb sits above it, so it only reaches the header's bottom once the page has scrolled.
+      setStuck(window.scrollY > 0 && el.getBoundingClientRect().top <= header + 1)
+    }
+    update()
+    window.addEventListener("scroll", update, { passive: true })
+    window.addEventListener("resize", update)
+    return () => {
+      window.removeEventListener("scroll", update)
+      window.removeEventListener("resize", update)
+    }
+  }, [ref, enabled])
+  return enabled && stuck
 }
 
 /** "Chat with a jewelry consultant" under the panel, centred (Figma 7549:394197). */
@@ -228,7 +278,7 @@ const PICK_ORDER: StonePick["kind"][] = ["size", "value", "quality"]
  * modal open, so Back and the stepper's Edit keep working. Both routes render this same component, so moving
  * between them keeps the page mounted and the modal slides in and out over it.
  */
-export function AccordionStone() {
+export function AccordionStone({ stickyPreview = false, zoomPreview }: { stickyPreview?: boolean; zoomPreview?: "md" | "lg" } = {}) {
   const flow = useFlow()
   const navigate = useNavigate()
   const recommendations = useLocation().pathname.endsWith("/recommendations")
@@ -272,8 +322,14 @@ export function AccordionStone() {
   return (
     <AccordionFrame
       galleryFull={false}
+      // DYO Prototypes Refined: the compact preview sticks on phones (full width there, as Figma 10207:188212).
+      stickyGallery={stickyPreview}
       // 8px side gutter, lined up with the breadcrumb (as the /flow stone step).
-      gallery={<div className="px-2"><FlowStoneGallery shape={effectiveShape(prefs)} size={chosenPick?.stone.size ?? sim.size} mode="preview" /></div>}
+      gallery={
+        <div className={stickyPreview ? "lg:px-2" : "px-2"}>
+          <FlowStoneGallery shape={effectiveShape(prefs)} size={chosenPick?.stone.size ?? sim.size} mode="preview" compact={stickyPreview} zoom={zoomPreview} />
+        </div>
+      }
       panel={
         <div className="flex flex-col gap-6" data-variant={variant.id}>
           <BuildPanel
@@ -379,6 +435,21 @@ export function AccordionStone() {
 
 /** Stone recommendations: the stone step with the recommendations modal open (Figma 7541:353247). The same component, so the page stays mounted. */
 export const AccordionRecommendations = AccordionStone
+
+/** DYO Prototypes Refined · sticky preview: the stone step (and its recommendations) with the compact sticky image. */
+export function AccordionStoneSticky() {
+  return <AccordionStone stickyPreview />
+}
+
+/** DYO Prototypes Refined · sticky preview, zoomed: the same, with the ring cropped larger in the stage. */
+export function AccordionStoneStickyZoom() {
+  return <AccordionStone stickyPreview zoomPreview="md" />
+}
+
+/** DYO Prototypes Refined · sticky preview, zoomed further with a centred "Preview: …" label (Figma 10207:189424). */
+export function AccordionStoneStickyZoomCentred() {
+  return <AccordionStone stickyPreview zoomPreview="lg" />
+}
 
 /* ───────────── Step 3 · Finishing touches ───────────── */
 

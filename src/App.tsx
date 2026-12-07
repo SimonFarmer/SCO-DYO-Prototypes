@@ -1,8 +1,8 @@
 import { BrowserRouter, Route, Routes } from "react-router"
 import { NotInTestProvider } from "@/components/prototype/not-in-test"
 import { NaturalDiamondPdp, NaturalDiamondsGlp } from "@/pages/diamonds"
-import { AccordionFinish, AccordionRecommendations, AccordionReview, AccordionSetting, AccordionStone } from "@/flow/accordion/accordion-pages"
-import { ACCORDION_BASE, FlowLayout, STUDY_A_BASE, STUDY_B_BASE } from "@/flow/flow-context"
+import { AccordionFinish, AccordionRecommendations, AccordionReview, AccordionSetting, AccordionStone, AccordionStoneSticky, AccordionStoneStickyZoom, AccordionStoneStickyZoomCentred } from "@/flow/accordion/accordion-pages"
+import { ACCORDION_BASE, FlowLayout, REFINED_STICKY_BASE, REFINED_ZOOM_BASE, REFINED_ZOOM_LG_BASE, STUDY_A_BASE, STUDY_B_BASE } from "@/flow/flow-context"
 import { StudyStart } from "@/flow/study/study"
 import { FlowSettingPdp } from "@/flow/pages/flow-setting"
 import { FlowAddedToBag, FlowRingReviewB, FlowStep3 } from "@/flow/finish/finish-pages"
@@ -11,6 +11,7 @@ import { FlowDiamondsPlp } from "@/flow/stone/diamonds-plp"
 import { FlowStonePreferences } from "@/flow/stone/preferences-page"
 import { FlowStoneRecommendations } from "@/flow/stone/recommendations-page"
 import { Blank, Home } from "@/pages/home"
+import { RefinedHome } from "@/pages/refined"
 import { EngagementRingPlp } from "@/pages/plp"
 import { StoreHome } from "@/pages/plp/store-home"
 import { Test1 } from "@/pages/test-1"
@@ -34,6 +35,7 @@ export default function App() {
             {/* The root is the prototype list (the header logo returns here).
                 Participants get one standalone URL per variant (/test-1/a …); unknown URLs are blank. */}
             <Route path="/" element={<Home />} />
+            <Route path="/refined" element={<RefinedHome />} />
             <Route path="/shop" element={<StoreHome />} />
             <Route path="/engagement-rings" element={<EngagementRingPlp />} />
             <Route path="/engagement-rings/:slug" element={<EngagementRingPlp />} />
@@ -105,6 +107,55 @@ export default function App() {
               <Route path="setting" element={<AccordionSetting />} />
               <Route path="stone" element={<AccordionStone />} />
               <Route path="stone/recommendations" element={<AccordionRecommendations />} />
+              <Route path="diamonds" element={<FlowDiamondsPlp />} />
+              <Route path="diamond/:id" element={<FlowDiamondPdp />} />
+              <Route path="finish" element={<AccordionFinish />} />
+              <Route path="review" element={<AccordionReview />} />
+              <Route path="added" element={<FlowAddedToBag />} />
+            </Route>
+            {/* DYO Prototypes Refined (/refined): sticky preview. A copy of Flow B (/study/b) under its own base and build,
+                with the stone step's compact sticky image on phones; every other page is Flow B's own. */}
+            <Route path={REFINED_STICKY_BASE} element={<FlowLayout base={REFINED_STICKY_BASE} />}>
+              <Route index element={<StoreHome />} />
+              <Route path="part/:n" element={<StudyStart />} />
+              <Route path="shop" element={<StoreHome />} />
+              <Route path="engagement-rings" element={<EngagementRingPlp />} />
+              <Route path="engagement-rings/:slug" element={<EngagementRingPlp />} />
+              <Route path="setting" element={<AccordionSetting />} />
+              <Route path="stone" element={<AccordionStoneSticky />} />
+              <Route path="stone/recommendations" element={<AccordionStoneSticky />} />
+              <Route path="diamonds" element={<FlowDiamondsPlp />} />
+              <Route path="diamond/:id" element={<FlowDiamondPdp />} />
+              <Route path="finish" element={<AccordionFinish />} />
+              <Route path="review" element={<AccordionReview />} />
+              <Route path="added" element={<FlowAddedToBag />} />
+            </Route>
+            {/* Refined · sticky preview, zoomed: the same copy of Flow B, with the ring cropped larger in the sticky stage. */}
+            <Route path={REFINED_ZOOM_BASE} element={<FlowLayout base={REFINED_ZOOM_BASE} />}>
+              <Route index element={<StoreHome />} />
+              <Route path="part/:n" element={<StudyStart />} />
+              <Route path="shop" element={<StoreHome />} />
+              <Route path="engagement-rings" element={<EngagementRingPlp />} />
+              <Route path="engagement-rings/:slug" element={<EngagementRingPlp />} />
+              <Route path="setting" element={<AccordionSetting />} />
+              <Route path="stone" element={<AccordionStoneStickyZoom />} />
+              <Route path="stone/recommendations" element={<AccordionStoneStickyZoom />} />
+              <Route path="diamonds" element={<FlowDiamondsPlp />} />
+              <Route path="diamond/:id" element={<FlowDiamondPdp />} />
+              <Route path="finish" element={<AccordionFinish />} />
+              <Route path="review" element={<AccordionReview />} />
+              <Route path="added" element={<FlowAddedToBag />} />
+            </Route>
+            {/* Refined · sticky preview, zoomed further with a centred "Preview: …" label. */}
+            <Route path={REFINED_ZOOM_LG_BASE} element={<FlowLayout base={REFINED_ZOOM_LG_BASE} />}>
+              <Route index element={<StoreHome />} />
+              <Route path="part/:n" element={<StudyStart />} />
+              <Route path="shop" element={<StoreHome />} />
+              <Route path="engagement-rings" element={<EngagementRingPlp />} />
+              <Route path="engagement-rings/:slug" element={<EngagementRingPlp />} />
+              <Route path="setting" element={<AccordionSetting />} />
+              <Route path="stone" element={<AccordionStoneStickyZoomCentred />} />
+              <Route path="stone/recommendations" element={<AccordionStoneStickyZoomCentred />} />
               <Route path="diamonds" element={<FlowDiamondsPlp />} />
               <Route path="diamond/:id" element={<FlowDiamondPdp />} />
               <Route path="finish" element={<AccordionFinish />} />
