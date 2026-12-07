@@ -31,15 +31,26 @@ export const ACCORDION_BASE = "/flow-accordion"
 export const STUDY_A_BASE = "/study/a"
 export const STUDY_B_BASE = "/study/b"
 
-const BASES = [ACCORDION_BASE, STUDY_A_BASE, STUDY_B_BASE, FLOW_BASE] as const
+/**
+ * DYO Prototypes Refined (/refined): design refinements tried on a copy of a study flow, so the study itself stays
+ * as tested. Sticky preview: Flow B (accordion) with the stone step's image compacted and sticky on phones
+ * (Figma 10207:188212). Its own base, config and build; otherwise it behaves exactly as /study/b.
+ */
+export const REFINED_STICKY_BASE = "/refined/sticky-preview"
+/** As the sticky preview, with the ring zoomed in the same 200px stage (Figma 10207:189420). */
+export const REFINED_ZOOM_BASE = "/refined/sticky-preview-zoom"
+/** Zoomed further, with a shorter centred label (Figma 10207:189424). */
+export const REFINED_ZOOM_LG_BASE = "/refined/sticky-preview-zoom-centred"
+
+const BASES = [ACCORDION_BASE, STUDY_A_BASE, STUDY_B_BASE, REFINED_STICKY_BASE, REFINED_ZOOM_BASE, REFINED_ZOOM_LG_BASE, FLOW_BASE] as const
 export type FlowBase = (typeof BASES)[number]
 
 /** The bases that use the accordion step pages. */
 // eslint-disable-next-line react-refresh/only-export-components
-export const isAccordionBase = (base: FlowBase) => base === ACCORDION_BASE || base === STUDY_B_BASE
+export const isAccordionBase = (base: FlowBase) => base === ACCORDION_BASE || base === STUDY_B_BASE || base === REFINED_STICKY_BASE || base === REFINED_ZOOM_BASE || base === REFINED_ZOOM_LG_BASE
 
-/** Study bases: which flow of the A/B study. */
-const STUDY_FLOW: Partial<Record<FlowBase, StudyFlow>> = { [STUDY_A_BASE]: "a", [STUDY_B_BASE]: "b" }
+/** Study bases: which flow of the A/B study (the refined copies run as the flow they copy). */
+const STUDY_FLOW: Partial<Record<FlowBase, StudyFlow>> = { [STUDY_A_BASE]: "a", [STUDY_B_BASE]: "b", [REFINED_STICKY_BASE]: "b", [REFINED_ZOOM_BASE]: "b", [REFINED_ZOOM_LG_BASE]: "b" }
 export type StudyFlow = "a" | "b"
 export type StudyPart = 1 | 2 | 3 | 4
 
@@ -69,7 +80,13 @@ export const FLOW_DEFAULTS: FlowConfig = { t1: "B", t2: "B", t31: "B", t32: "A",
  * The study's stone preview per flow (Lucid): Flow A carat first (Test 2 A), Flow B size + budget (Test 2 C).
  * The other tests keep the full flows' defaults.
  */
-const BASE_DEFAULTS: Partial<Record<FlowBase, Partial<FlowConfig>>> = { [STUDY_A_BASE]: { t2: "A" }, [STUDY_B_BASE]: { t2: "C" } }
+const BASE_DEFAULTS: Partial<Record<FlowBase, Partial<FlowConfig>>> = {
+  [STUDY_A_BASE]: { t2: "A" },
+  [STUDY_B_BASE]: { t2: "C" },
+  [REFINED_STICKY_BASE]: { t2: "C" },
+  [REFINED_ZOOM_BASE]: { t2: "C" },
+  [REFINED_ZOOM_LG_BASE]: { t2: "C" },
+}
 const defaultsFor = (base: FlowBase): FlowConfig => ({ ...FLOW_DEFAULTS, ...BASE_DEFAULTS[base] })
 
 const ALLOWED: Record<Exclude<keyof FlowConfig, "crumbs">, readonly string[]> = {
