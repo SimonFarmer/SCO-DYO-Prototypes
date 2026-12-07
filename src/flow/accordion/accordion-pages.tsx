@@ -75,6 +75,8 @@ function AccordionFrame({
   const panelHeight = useElementHeight(panelRef)
   const galleryRef = useRef<HTMLDivElement>(null)
   const stuck = useStuck(galleryRef, stickyGallery)
+  const sentinelRef = useRef<HTMLDivElement>(null)
+  useCollapsingStage(sentinelRef, galleryRef, stickyGallery)
   // No jump to the top here: the panel scrolls the page to the current step (BuildPanel).
   return (
     <div className="min-h-svh bg-background">
@@ -87,11 +89,14 @@ function AccordionFrame({
         )}
         <div className={cn(COLUMNS, stickyGallery && "max-lg:flex max-lg:flex-col")}>
           {/* A single preview image stays in view while the panel scrolls; long galleries scroll beside a sticky panel. */}
+          {/* Phones: marks where the gallery would sit unstuck, to measure how far it has scrolled under the header. */}
+          {stickyGallery && <div ref={sentinelRef} aria-hidden className="lg:hidden" />}
           <div
             ref={galleryRef}
             className={cn(
               !galleryFull && "transition-[top] duration-300 ease-out lg:sticky lg:top-(--header-offset) lg:self-start lg:pb-8",
-              stickyGallery && "max-lg:sticky max-lg:top-(--header-offset) max-lg:z-20 max-lg:transition-[top,box-shadow]",
+              stickyGallery &&
+                "max-lg:sticky max-lg:top-(--header-offset) max-lg:z-20 max-lg:mb-[var(--stage-shrink,0px)] max-lg:transition-[top,box-shadow]",
               stickyGallery && stuck && "max-lg:shadow-md",
             )}
           >
@@ -118,6 +123,42 @@ function AccordionFrame({
       <MobileBottomNav />
     </div>
   )
+}
+
+/**
+ * Phones, sticky gallery: the stage starts as the full square and gets shorter as the page scrolls, down to the compact
+ * 200px (Figma 10207:188212). Sets on the gallery element `--stage-h` (the stage height), `--stage-shrink` (height
+ * lost, given back as bottom margin so the content below scrolls without a jump) and `--stage-p` (0 full → 1 compact,
+ * for the zoom). Written straight to the element on scroll, without re-rendering. The classes that read them are
+ * phone-only, so desktop ignores them.
+ */
+function useCollapsingStage(sentinel: RefObject<HTMLElement | null>, gallery: RefObject<HTMLElement | null>, enabled: boolean) {
+  useEffect(() => {
+    if (!enabled) return
+    const root = document.documentElement
+    const update = () => {
+      const marker = sentinel.current
+      const el = gallery.current
+      if (!marker || !el) return
+      const full = el.offsetWidth
+      const compact = parseFloat(getComputedStyle(root).fontSize) * 12.5 // h-50
+      const range = Math.max(full - compact, 0)
+      // How far the page has scrolled the gallery's natural place (the marker) past the top of the screen. Measured
+      // from the screen, not the header, so the height follows the scroll alone: the header sliding away mid-shrink
+      // would otherwise make the stage grow back. Once the header has gone the stage's bottom edge meets the content.
+      const shrink = Math.min(Math.max(-marker.getBoundingClientRect().top, 0), range)
+      el.style.setProperty("--stage-h", `${full - shrink}px`)
+      el.style.setProperty("--stage-shrink", `${shrink}px`)
+      el.style.setProperty("--stage-p", `${range ? shrink / range : 1}`)
+    }
+    update()
+    window.addEventListener("scroll", update, { passive: true })
+    window.addEventListener("resize", update)
+    return () => {
+      window.removeEventListener("scroll", update)
+      window.removeEventListener("resize", update)
+    }
+  }, [sentinel, gallery, enabled])
 }
 
 /** Phones: whether the sticky gallery is stuck under the header (its top at the header's bottom, page scrolled). */
