@@ -32,8 +32,9 @@ export function FlowStoneGallery({
   previewNote?: string
   mode?: StoneGalleryMode
   /**
-   * DYO Prototypes Refined (Figma 10207:188212), preview mode: on phones the preview is a compact 200px stage that
-   * sticks under the header while the panel scrolls, so the sticky preview bar isn't needed. Desktop is unchanged.
+   * DYO Prototypes Refined (Figma 10207:188212), preview mode: on phones the preview starts as the full square, then
+   * sticks under the header and shrinks on scroll to a compact 200px stage, so the sticky preview bar isn't needed.
+   * Desktop is unchanged.
    */
   compact?: boolean
   /**
@@ -131,14 +132,21 @@ function PreviewStage({
         aria-label={`Enlarge: ${hero.alt}`}
         className={cn(
           "relative block aspect-square w-full cursor-zoom-in overflow-clip outline-none focus-visible:ring-3 focus-visible:ring-ring/50 lg:max-h-[calc(100svh-var(--header-offset)-var(--spacing)*4)]",
-          // Figma 10207:188212: a 200px stage, the ring image 200 × 200 in the middle.
-          compact && "max-lg:aspect-auto max-lg:h-50",
+          // Figma 10207:188212: the full square, shrinking on scroll to a 200px stage (AccordionFrame sets --stage-h).
+          compact && "max-lg:aspect-auto max-lg:h-[var(--stage-h,100vw)]",
         )}
       >
         <img
           src={hero.src}
           alt={hero.alt}
-          className={cn("absolute inset-0 size-full object-contain", compact && zoom === "md" && "max-lg:scale-116", compact && zoom === "lg" && "max-lg:-translate-y-1 max-lg:scale-124")}
+          className={cn(
+            "absolute inset-0 size-full object-contain",
+            // The zoom builds up as the stage shrinks (--stage-p 0 → 1), reaching the Figma crop when compact.
+            compact && zoom === "md" && "max-lg:scale-[calc(1+0.16*var(--stage-p,0))]",
+            compact &&
+              zoom === "lg" &&
+              "max-lg:translate-y-[calc(var(--spacing)*-1*var(--stage-p,0))] max-lg:scale-[calc(1+0.24*var(--stage-p,0))]",
+          )}
         />
         {mobileLabel ? (
           // Phones: plain Label/XS semibold text, no badge fill (Figma 10207:189424).
