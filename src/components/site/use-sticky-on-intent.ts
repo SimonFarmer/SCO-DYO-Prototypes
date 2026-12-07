@@ -4,14 +4,19 @@ import { useEffect, useState, type RefObject } from "react"
  * Sticky-on-intent: the element hides while the user scrolls down and comes back as soon as they
  * scroll up. Publishes its visible height as `--header-offset` on <html> so other sticky elements
  * (e.g. the PDP buy form) can sit just below it: `top-(--header-offset)`.
+ * With `enabled` false the element isn't sticky (it scrolls away with the page): always visible, offset 0.
  */
-export function useStickyOnIntent(ref: RefObject<HTMLElement | null>) {
+export function useStickyOnIntent(ref: RefObject<HTMLElement | null>, enabled = true) {
   const [visible, setVisible] = useState(true)
 
   useEffect(() => {
     const el = ref.current
     if (!el) return
     const root = document.documentElement
+    if (!enabled) {
+      root.style.setProperty("--header-offset", "0px")
+      return () => root.style.removeProperty("--header-offset")
+    }
     let lastY = window.scrollY
     let shown = true
     let frame = 0
@@ -57,7 +62,7 @@ export function useStickyOnIntent(ref: RefObject<HTMLElement | null>) {
       window.removeEventListener("click", onClick, { capture: true })
       root.style.removeProperty("--header-offset")
     }
-  }, [ref])
+  }, [ref, enabled])
 
-  return visible
+  return enabled ? visible : true
 }
