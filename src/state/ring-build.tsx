@@ -95,7 +95,7 @@ interface RingBuild extends BuildState {
  * A and B are Test 4's variants; T3 is Test 3's own build, so a stone picked there never shows up in Test 4.
  * FLOW is the full DYO flow (/flow), kept apart from every unmoderated test.
  */
-type BuildKey = "A" | "B" | "T3" | "FLOW" | "FLOWA" | "STUDYA" | "STUDYB" | "REFINEDSTICKY" | "REFINEDZOOM" | "REFINEDZOOMLG"
+type BuildKey = "A" | "B" | "T3" | "FLOW" | "FLOWA" | "STUDYA" | "STUDYB" | "REFINEDSTICKY" | "REFINEDZOOM" | "REFINEDZOOMLG" | "REFINEDPLP"
 
 /**
  * Starting state per build, following the Figma frames:
@@ -117,6 +117,7 @@ const INITIAL: Record<BuildKey, BuildState> = {
   REFINEDZOOM: { ringSize: null, engraving: null, crownId: null, bandId: null, bandEngraving: null, stone: null, settingId: null, settingMetal: null, shape: null, start: null, settingChosen: null },
   /** DYO Prototypes Refined · zoomed further, centred label (/refined/sticky-preview-zoom-centred): its own build. */
   REFINEDZOOMLG: { ringSize: null, engraving: null, crownId: null, bandId: null, bandEngraving: null, stone: null, settingId: null, settingMetal: null, shape: null, start: null, settingChosen: null },
+  REFINEDPLP: { ringSize: null, engraving: null, crownId: null, bandId: null, bandEngraving: null, stone: null, settingId: null, settingMetal: null, shape: null, start: null, settingChosen: null },
 }
 
 const BUILD_KEYS = Object.keys(INITIAL) as BuildKey[]
@@ -146,6 +147,7 @@ function buildKeyFor(pathname: string, search: string): BuildKey {
   if (/^\/refined\/sticky-preview(\/|$)/.test(pathname)) return "REFINEDSTICKY"
   if (/^\/refined\/sticky-preview-zoom(\/|$)/.test(pathname)) return "REFINEDZOOM"
   if (/^\/refined\/sticky-preview-zoom-centred(\/|$)/.test(pathname)) return "REFINEDZOOMLG"
+  if (/^\/refined\/plp-filter-nav(\/|$)/.test(pathname)) return "REFINEDPLP"
   if (/^\/flow-accordion(\/|$)/.test(pathname)) return "FLOWA"
   if (/^\/flow(\/|$)/.test(pathname)) return "FLOW"
   if (/^\/test-3/.test(pathname)) return "T3"
@@ -190,7 +192,7 @@ export function RingBuildProvider({ children }: { children: ReactNode }) {
   const value = useMemo<RingBuild>(() => {
     const update = (patch: Partial<BuildState>) => setBuilds((b) => ({ ...b, [key]: { ...b[key], ...patch } }))
     const stone = state.stone ?? STONE
-    const isFlow = key === "FLOW" || key === "FLOWA" || key === "STUDYA" || key === "STUDYB" || key === "REFINEDSTICKY" || key === "REFINEDZOOM" || key === "REFINEDZOOMLG"
+    const isFlow = key === "FLOW" || key === "FLOWA" || key === "STUDYA" || key === "STUDYB" || key === "REFINEDSTICKY" || key === "REFINEDZOOM" || key === "REFINEDZOOMLG" || key === "REFINEDPLP"
     const pickedCrown = CROWNS.find((c) => c.id === state.crownId) ?? null
     // Full flows: the crown is sized to the shopper's own stone.
     const crown = pickedCrown && isFlow ? { ...pickedCrown, holds: crownHolds(stone) } : pickedCrown

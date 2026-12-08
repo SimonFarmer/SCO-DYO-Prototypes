@@ -2,7 +2,7 @@ import { BrowserRouter, Route, Routes } from "react-router"
 import { NotInTestProvider } from "@/components/prototype/not-in-test"
 import { NaturalDiamondPdp, NaturalDiamondsGlp } from "@/pages/diamonds"
 import { AccordionFinish, AccordionRecommendations, AccordionReview, AccordionSetting, AccordionStone, AccordionStoneSticky, AccordionStoneStickyZoom, AccordionStoneStickyZoomCentred } from "@/flow/accordion/accordion-pages"
-import { ACCORDION_BASE, FlowLayout, REFINED_STICKY_BASE, REFINED_ZOOM_BASE, REFINED_ZOOM_LG_BASE, STUDY_A_BASE, STUDY_B_BASE } from "@/flow/flow-context"
+import { ACCORDION_BASE, FlowLayout, REFINED_PLP_BASE, REFINED_STICKY_BASE, REFINED_ZOOM_BASE, REFINED_ZOOM_LG_BASE, STUDY_A_BASE, STUDY_B_BASE } from "@/flow/flow-context"
 import { StudyStart } from "@/flow/study/study"
 import { FlowSettingPdp } from "@/flow/pages/flow-setting"
 import { FlowAddedToBag, FlowRingReviewB, FlowStep3 } from "@/flow/finish/finish-pages"
@@ -156,6 +156,23 @@ export default function App() {
               <Route path="setting" element={<AccordionSetting />} />
               <Route path="stone" element={<AccordionStoneStickyZoomCentred />} />
               <Route path="stone/recommendations" element={<AccordionStoneStickyZoomCentred />} />
+              <Route path="diamonds" element={<FlowDiamondsPlp />} />
+              <Route path="diamond/:id" element={<FlowDiamondPdp />} />
+              <Route path="finish" element={<AccordionFinish />} />
+              <Route path="review" element={<AccordionReview />} />
+              <Route path="added" element={<FlowAddedToBag />} />
+            </Route>
+            {/* Refined · PLP Filter & Sort in nav (Figma 10186:171810): the same copy of Flow B, with the engagement ring
+                PLP's Filter & Sort swapped into the mobile bottom nav once the on-page row scrolls away. */}
+            <Route path={REFINED_PLP_BASE} element={<FlowLayout base={REFINED_PLP_BASE} />}>
+              <Route index element={<StoreHome />} />
+              <Route path="part/:n" element={<StudyStart />} />
+              <Route path="shop" element={<StoreHome />} />
+              <Route path="engagement-rings" element={<EngagementRingPlp filterNav />} />
+              <Route path="engagement-rings/:slug" element={<EngagementRingPlp filterNav />} />
+              <Route path="setting" element={<AccordionSetting />} />
+              <Route path="stone" element={<AccordionStone />} />
+              <Route path="stone/recommendations" element={<AccordionRecommendations />} />
               <Route path="diamonds" element={<FlowDiamondsPlp />} />
               <Route path="diamond/:id" element={<FlowDiamondPdp />} />
               <Route path="finish" element={<AccordionFinish />} />

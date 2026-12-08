@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
+import { FadersHorizontalIcon } from "@phosphor-icons/react"
 import { DyoStepper } from "@/components/dyo/dyo-stepper"
 import { BelowGridContent } from "@/components/plp/below-grid"
 import { CollectionHero } from "@/components/plp/collection-hero"
@@ -18,11 +19,23 @@ import { cn, PAGE_MAX } from "@/lib/utils"
  * Engagement Ring PLP: DYO step 1 (choose a setting), or Ready to Ship preset rings.
  * Figma SCO Drop 3b – Customizer › "Engagement Ring PLP" (desktop 7845:197922, mobile 7845:198032).
  */
-export function EngagementRingPlp() {
+export function EngagementRingPlp({
+  filterNav = false,
+}: {
+  /**
+   * DYO Prototypes Refined (Figma 10186:171810, "Transitional Nav"), phones: once the on-page Filter & Sort row scrolls
+   * out the top, the bottom nav swaps to a full-width Filter & Sort button (with the active filter count) and Shop. It
+   * opens the same Filter & Sort sheet (here with the "Move" motion); scrolling up brings the navigation back. The
+   * header scrolls away and doesn't come back on scroll up: the sticky step bar is enough at the top.
+   */
+  filterNav?: boolean
+} = {}) {
   const listing = useListing()
   const [sidebarOpen, setSidebarOpen] = useState(true)
   const [drawerOpen, setDrawerOpen] = useState(false)
+  const filterRowRef = useRef<HTMLDivElement>(null)
   const { mode, collection } = listing
+  const activeCount = filterCount(listing.filters)
 
   useEffect(() => {
     const previous = document.title
@@ -34,7 +47,7 @@ export function EngagementRingPlp() {
 
   return (
     <div className="min-h-svh bg-background">
-      <SiteHeader navigation />
+      <SiteHeader navigation staticOnPhones={filterNav} />
       <main>
         <CollectionHero listing={listing} />
         {/* Ready to Ship is outside Design Your Own, so it has no progress stepper. */}
@@ -44,7 +57,7 @@ export function EngagementRingPlp() {
         {/* Results capped at 1680px (PAGE_MAX), as the Settings PDP and the GLPs. */}
         <div id="plp-results" className={cn("scroll-mt-(--header-offset)", PAGE_MAX)}>
           <DesktopFilterBar listing={listing} sidebarOpen={sidebarOpen} onToggleSidebar={() => setSidebarOpen((o) => !o)} />
-          <MobileFilterBar listing={listing} activeCount={filterCount(listing.filters)} onOpenFilters={() => setDrawerOpen(true)} />
+          <MobileFilterBar listing={listing} activeCount={activeCount} onOpenFilters={() => setDrawerOpen(true)} rowRef={filterRowRef} />
 
           <div className="flex gap-16 px-margin-listing pb-14 lg:px-margin">
             {sidebarOpen && (
@@ -69,8 +82,20 @@ export function EngagementRingPlp() {
         <BelowGridContent />
       </main>
       <SiteFooter />
-      <MobileBottomNav />
-      <MobileFilterDrawer listing={listing} open={drawerOpen} onClose={() => setDrawerOpen(false)} />
+      <MobileBottomNav
+        cta={
+          filterNav
+            ? {
+                label: `Filter & Sort${activeCount > 0 ? ` (${activeCount})` : ""}`,
+                icon: FadersHorizontalIcon,
+                onClick: () => setDrawerOpen(true),
+                watch: filterRowRef,
+                revealOnScrollUp: true,
+              }
+            : undefined
+        }
+      />
+      <MobileFilterDrawer listing={listing} open={drawerOpen} onClose={() => setDrawerOpen(false)} moveMotion={filterNav} />
       <ShapeChangeModal guard={listing.shapeGuard} />
     </div>
   )
