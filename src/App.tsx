@@ -2,7 +2,9 @@ import { BrowserRouter, Route, Routes } from "react-router"
 import { NotInTestProvider } from "@/components/prototype/not-in-test"
 import { NaturalDiamondPdp, NaturalDiamondsGlp } from "@/pages/diamonds"
 import { AccordionFinish, AccordionRecommendations, AccordionReview, AccordionSetting, AccordionStone } from "@/flow/accordion/accordion-pages"
-import { ACCORDION_BASE, FlowLayout, STUDY_A_BASE, STUDY_B_BASE } from "@/flow/flow-context"
+import { ACCORDION_BASE, DYO_BASE, FINAL_ACCORDION_BASE, FINAL_STEPS_BASE, FlowLayout, STUDY_A_BASE, STUDY_B_BASE } from "@/flow/flow-context"
+import { DyoDiamondsPlp } from "@/flow/dyo/diamonds-plp"
+import { DyoDiamondPdp } from "@/flow/dyo/diamond-pdp"
 import { StudyStart } from "@/flow/study/study"
 import { FlowSettingPdp } from "@/flow/pages/flow-setting"
 import { FlowAddedToBag, FlowRingReviewB, FlowStep3 } from "@/flow/finish/finish-pages"
@@ -48,6 +50,52 @@ export default function App() {
             <Route path="/test-3-quickview/:variant/review" element={<Test3Done />} />
             <Route path="/test-3-specs/:variant?" element={<Test3Specs />} />
             <Route path="/test-3-specs/:variant/review" element={<Test3Done />} />
+            {/* Finalised DYO build (after the usability tests): the winning variants, built page by page to the latest
+                designs, under its own base and build so every test and study stays as it was tested. */}
+            <Route path={DYO_BASE} element={<FlowLayout base={DYO_BASE} />}>
+              <Route index element={<StoreHome />} />
+              <Route path="shop" element={<StoreHome />} />
+              <Route path="engagement-rings" element={<EngagementRingPlp />} />
+              <Route path="engagement-rings/:slug" element={<EngagementRingPlp />} />
+              <Route path="setting" element={<FlowSettingPdp />} />
+              <Route path="stone" element={<FlowStonePreferences />} />
+              <Route path="stone/recommendations" element={<FlowStoneRecommendations />} />
+              <Route path="diamonds" element={<DyoDiamondsPlp />} />
+              <Route path="diamond/:id" element={<DyoDiamondPdp />} />
+              <Route path="finish" element={<FlowStep3 />} />
+              <Route path="review" element={<FlowRingReviewB />} />
+              <Route path="added" element={<FlowAddedToBag />} />
+            </Route>
+            {/* Finalised flows (Figma "DESIGNS" pages): the refined designs end to end, as a step-by-step flow and an
+                accordion flow, each under its own base and build. The Diamond PLP and PDP are /dyo's. */}
+            <Route path={FINAL_STEPS_BASE} element={<FlowLayout base={FINAL_STEPS_BASE} />}>
+              <Route index element={<StoreHome />} />
+              <Route path="shop" element={<StoreHome />} />
+              <Route path="engagement-rings" element={<EngagementRingPlp />} />
+              <Route path="engagement-rings/:slug" element={<EngagementRingPlp />} />
+              <Route path="setting" element={<FlowSettingPdp />} />
+              <Route path="stone" element={<FlowStonePreferences />} />
+              <Route path="stone/recommendations" element={<FlowStoneRecommendations />} />
+              <Route path="diamonds" element={<DyoDiamondsPlp />} />
+              <Route path="diamond/:id" element={<DyoDiamondPdp />} />
+              <Route path="finish" element={<FlowStep3 />} />
+              <Route path="review" element={<FlowRingReviewB />} />
+              <Route path="added" element={<FlowAddedToBag />} />
+            </Route>
+            <Route path={FINAL_ACCORDION_BASE} element={<FlowLayout base={FINAL_ACCORDION_BASE} />}>
+              <Route index element={<StoreHome />} />
+              <Route path="shop" element={<StoreHome />} />
+              <Route path="engagement-rings" element={<EngagementRingPlp />} />
+              <Route path="engagement-rings/:slug" element={<EngagementRingPlp />} />
+              <Route path="setting" element={<AccordionSetting />} />
+              <Route path="stone" element={<AccordionStone />} />
+              <Route path="stone/recommendations" element={<AccordionRecommendations />} />
+              <Route path="diamonds" element={<DyoDiamondsPlp />} />
+              <Route path="diamond/:id" element={<DyoDiamondPdp />} />
+              <Route path="finish" element={<AccordionFinish />} />
+              <Route path="review" element={<AccordionReview />} />
+              <Route path="added" element={<FlowAddedToBag />} />
+            </Route>
             {/* Full DYO flow (Test 5, moderated): its own routes and build, so the tests above stay untouched. */}
             <Route path="/flow" element={<FlowLayout />}>
               <Route index element={<StoreHome />} />

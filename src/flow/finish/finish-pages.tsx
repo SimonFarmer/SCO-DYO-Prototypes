@@ -22,7 +22,7 @@ import { MobileBottomNav } from "@/components/site/mobile-bottom-nav"
 import { SiteHeader } from "@/components/site/site-header"
 import { Button } from "@/components/ui/button"
 import { CLASSIC_CROWN, type GalleryImage } from "@/data/dyo"
-import { useFlow } from "@/flow/flow-context"
+import { isFinalFlow, useFlow } from "@/flow/flow-context"
 import { FLOW_CRUMBS, FLOW_ROUTES } from "@/flow/flow-paths"
 import { useStudyAddToBag } from "@/flow/study/study"
 import { useFlowRingGallery } from "@/flow/ring-images"
@@ -77,7 +77,12 @@ export function FlowStep3() {
 
 /** t4 B · Finishing Touches as its own step (Test 4 B, Figma 7366:137030). */
 function FlowFinishingTouches() {
+  const flow = useFlow()
+  // Finalised flows (Figma "Finishing Touches" step-by-step, 10298:345870): no separate review. The ring summary and
+  // Add to Cart close the step, then the delivery options.
+  const final = isFinalFlow(flow?.base)
   const go = useFlowNav()
+  const addToBag = useStudyAddToBag(() => go(FLOW_ROUTES.added))
   const notInTest = useNotInTest()
   const [params, setParams] = useSearchParams()
   const requested = params.get("open") as FinishingOverlay
@@ -127,7 +132,8 @@ function FlowFinishingTouches() {
       document.getElementById("ring-size")?.scrollIntoView({ behavior: "smooth", block: "start" })
       return
     }
-    go(FLOW_ROUTES.review)
+    if (final) addToBag()
+    else go(FLOW_ROUTES.review)
   }
 
   return (
@@ -141,15 +147,22 @@ function FlowFinishingTouches() {
         <SectionDivider />
         <RingSizeSection id="ring-size" onOpen={open} error={sizeError} />
         <SectionDivider />
-        <PriceBreakdown />
+        {final ? (
+          <section aria-label="Ring summary">
+            <RingSummary onEditCrown={() => open("crown")} onEditEngraving={() => open("engraving")} />
+          </section>
+        ) : (
+          <PriceBreakdown />
+        )}
         <div className="flex flex-col gap-4">
           <Button className="w-full" onClick={proceed}>
-            Proceed to Review
+            {final ? "Add to Cart" : "Proceed to Review"}
           </Button>
           <Button variant="link" className="self-center" onClick={() => notInTest("Chat")}>
             <ChatCircleIcon /> Chat with a Jewelry Consultant
           </Button>
         </div>
+        {final && <DeliveryOptions />}
       </PageColumns>
       {sheets}
     </FlowStep3Frame>

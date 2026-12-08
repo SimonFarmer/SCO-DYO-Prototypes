@@ -2,7 +2,7 @@ import { useLocation, useNavigate } from "react-router"
 import { useNotInTest } from "@/components/prototype/not-in-test"
 import { toStone, type Diamond } from "@/data/diamonds"
 import { stoneShape } from "@/data/stones"
-import { isAccordionBase, stripFlowBase, useFlow } from "@/flow/flow-context"
+import { isFinalBase, isAccordionBase, stripFlowBase, useFlow } from "@/flow/flow-context"
 import { FLOW_ROUTES } from "@/flow/flow-paths"
 import { diamondTaskEnd } from "@/flow/study/study"
 import { useRingBuild } from "@/state/ring-build"
@@ -16,7 +16,7 @@ import { useRingBuild } from "@/state/ring-build"
  * Select on the recommendations (the stone step, its Quickview included) points to View All rather than ending it.
  */
 export function useFlowSelectDiamond() {
-  const { setStone, setting } = useRingBuild()
+  const { setStone, setting, chosen, setStart, setShape } = useRingBuild()
   const flow = useFlow()
   const navigate = useNavigate()
   const { pathname } = useLocation()
@@ -33,6 +33,16 @@ export function useFlowSelectDiamond() {
       return study.endTask(diamondTaskEnd(d, setting.price))
     }
     setStone(toStone(d))
+    // Finalised build, no setting yet (starting with the diamond, or Add to Ring from loose shopping): the stone is
+    // step 1, and step 2 is the settings, previewed in this stone's shape.
+    if (isFinalBase(flow?.base) && !chosen.setting) {
+      const shape = d.shape.toLowerCase()
+      setStart("stone")
+      setShape(shape)
+      navigate(flow.path(`/engagement-rings?shape=${shape}`))
+      window.scrollTo({ top: 0 })
+      return
+    }
     navigate(flow ? flow.path(FLOW_ROUTES.finish) : FLOW_ROUTES.finish)
     window.scrollTo({ top: 0 })
   }

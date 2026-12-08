@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react"
 import { useNavigate } from "react-router"
-import { useFlow, useFlowPath } from "@/flow/flow-context"
-import { ArrowLeftIcon, ArrowRightIcon, CaretRightIcon, HandbagIcon, MagicWandIcon, XIcon } from "@phosphor-icons/react"
+import { isFinalFlow, useFlow, useFlowPath } from "@/flow/flow-context"
+import { ArrowLeftIcon, ArrowRightIcon, CaretRightIcon, CheckIcon, HandbagIcon, MagicWandIcon, XIcon } from "@phosphor-icons/react"
 import { Breadcrumb, type Crumb } from "@/components/site/breadcrumb"
 import { useNotInTest } from "@/components/prototype/not-in-test"
 import { Button } from "@/components/ui/button"
@@ -21,6 +21,29 @@ const EXPLORE: { key: ExploreKey; label: string }[] = [
 /** Variant B pictures each stone shape set in the Timeless Solitaire (14k white gold, item 41004893). */
 const SHAPE_PHOTO_ITEM = "41004893"
 
+/** Finalised flows, hero Option B (Figma 10088:251825): a line under each tile, as the style filter's list (Option D). */
+const STYLE_LINES: Record<string, string> = {
+  classic: "A single centre stone on a plain band",
+  halo: "A ring of small diamonds around the centre stone",
+  pave: "Small diamonds set along the band",
+  cathedral: "Arches lift the centre stone above the band",
+  vintage: "Detailed, heirloom-inspired metalwork",
+  swirl: "A band that twists around the centre stone",
+  "three-stone": "A centre stone between two side stones",
+}
+const SHAPE_LINES: Record<string, string> = {
+  round: "The most sparkle of any shape",
+  pear: "A teardrop with one graceful point",
+  oval: "Elongates the finger, looks larger",
+  asscher: "A square step cut, hall-of-mirrors look",
+  marquise: "Long and pointed, the largest look per carat",
+  cushion: "A soft square with a vintage glow",
+  heart: "The most romantic, symbolic shape",
+  emerald: "Long step cuts with clean flashes",
+  princess: "A crisp square with modern brilliance",
+  radiant: "Clean lines with round-like sparkle",
+}
+
 const tilesFor = (key: ExploreKey, variant: PlpVariant) =>
   key === "style"
     ? STYLES.map((s) => ({
@@ -28,13 +51,31 @@ const tilesFor = (key: ExploreKey, variant: PlpVariant) =>
         label: s.label,
         image: s.image,
         icon: false,
+        line: STYLE_LINES[s.id],
       }))
     : SHAPES.map((s) => ({
         id: s.id,
         label: s.label,
         image: variant === "B" ? settingImage(SHAPE_PHOTO_ITEM, s.id) : s.icon,
         icon: variant !== "B",
+        line: SHAPE_LINES[s.id],
       }))
+
+/** Round checkbox on the finalised flows' style tiles (hero Option A, sidebar Option E): 20px, ticked when on. */
+export function RoundCheck({ checked, className }: { checked: boolean; className?: string }) {
+  return (
+    <span
+      aria-hidden
+      className={cn(
+        "flex size-5 items-center justify-center rounded-full border",
+        checked ? "border-primary bg-primary text-primary-foreground" : "border-border bg-background",
+        className,
+      )}
+    >
+      {checked && <CheckIcon className="size-3" weight="bold" />}
+    </span>
+  )
+}
 
 const DYO_COPY =
   "Create the perfect custom engagement ring, uniquely built for you. Start designing your own Gemstone or Diamond engagement ring by choosing a setting or a stone."
@@ -88,12 +129,40 @@ function ExploreTile({
   selected,
   onClick,
   className,
+  look,
 }: {
   tile: ReturnType<typeof tilesFor>[number]
   selected: boolean
   onClick: () => void
   className?: string
+  /** Finalised flows: "check" (Option A) or "guided" (Option B); the tested tile otherwise. */
+  look?: "check" | "guided"
 }) {
+  if (look)
+    return (
+      <button
+        type="button"
+        aria-pressed={selected}
+        onClick={onClick}
+        className={cn("group flex cursor-pointer flex-col gap-4 text-left", className)}
+      >
+        <span
+          className={cn(
+            "relative flex aspect-square w-full items-center justify-center bg-background",
+            look === "check" && selected ? "border-2 border-primary" : "border-2 border-transparent",
+            look === "guided" && selected && "border-primary",
+            !selected && "group-hover:border-border-subtle",
+          )}
+        >
+          <img src={tile.image} alt="" className={cn("object-contain mix-blend-multiply", tile.icon ? "size-1/3" : "size-full")} />
+          {look === "check" && <RoundCheck checked={selected} className="absolute top-3 right-3" />}
+        </span>
+        <span className="flex flex-col gap-3">
+          <span className="type-label-xs text-primary">{tile.label}</span>
+          {look === "guided" && <span className="type-caption text-muted-foreground">{tile.line}</span>}
+        </span>
+      </button>
+    )
   return (
     <button
       type="button"
@@ -114,8 +183,46 @@ function ExploreTile({
   )
 }
 
+/**
+ * Option A's active chips and live count (Figma 10088:251805): each picked style or shape as "Halo ✕", then
+ * Clear all and the result count, between the tiles and the grid.
+ */
+function ActiveChips({ listing }: { listing: Listing }) {
+  const picked = [
+    ...listing.filters.style.map((id) => ({ key: "style" as const, id, label: STYLES.find((x) => x.id === id)?.label ?? id })),
+    ...listing.filters.shape.map((id) => ({ key: "shape" as const, id, label: SHAPES.find((x) => x.id === id)?.label ?? id })),
+  ]
+  if (!picked.length) return <span className="mr-auto" />
+  return (
+    <div className="mr-auto flex min-w-0 flex-wrap items-center gap-2">
+      {picked.map((p) => (
+        <button
+          key={`${p.key}-${p.id}`}
+          type="button"
+          onClick={() => listing.toggle(p.key, p.id)}
+          aria-label={`Remove ${p.label}`}
+          className="flex h-8 cursor-pointer items-center gap-2 rounded-full border border-primary bg-background pr-3 pl-4 type-label-xs text-primary"
+        >
+          {p.label}
+          <XIcon className="size-3" />
+        </button>
+      ))}
+      <button
+        type="button"
+        onClick={() => listing.setFilters({ ...listing.filters, style: [], shape: [] })}
+        className="cursor-pointer px-2 type-label-xs text-primary underline underline-offset-4"
+      >
+        Clear all
+      </button>
+      <button type="button" onClick={scrollToResults} className="cursor-pointer type-caption text-muted-foreground hover:text-primary">
+        {listing.countFor(listing.filters).toLocaleString("en-US")} results
+      </button>
+    </div>
+  )
+}
+
 /** Desktop "Explore by" carousel: Setting Style | Stone Shape tabs, tiles apply the filter immediately. */
-function ExploreCarousel({ listing }: { listing: Listing }) {
+function ExploreCarousel({ listing, look }: { listing: Listing; look?: "check" | "guided" }) {
   // Open on the facet the shopper arrived with (e.g. a stone-shape landing page).
   const [tab, setTab] = useState<ExploreKey>(listing.filters.shape.length && !listing.filters.style.length ? "shape" : "style")
   const track = useRef<HTMLDivElement>(null)
@@ -146,7 +253,17 @@ function ExploreCarousel({ listing }: { listing: Listing }) {
 
   return (
     <div className="flex min-w-0 flex-1 flex-col gap-2">
-      <p className="type-label-xs text-muted-foreground">Explore by</p>
+      <p className="type-label-xs text-muted-foreground">
+        {look === "check" ? (
+          <>
+            Filter by <span className="font-normal">∙</span> Select as many as you like
+          </>
+        ) : look === "guided" ? (
+          tab === "style" ? "Which style are you drawn to?" : "Which stone shape do you love?"
+        ) : (
+          "Explore by"
+        )}
+      </p>
       <div className="flex min-w-0 flex-col gap-5">
         <div role="tablist" className="flex gap-4">
           {EXPLORE.map((e) => (
@@ -171,15 +288,22 @@ function ExploreCarousel({ listing }: { listing: Listing }) {
               key={t.id}
               tile={t}
               selected={listing.filters[tab].includes(t.id)}
+              look={look}
               onClick={() => {
-                listing.toggle(tab, t.id)
-                scrollToResults()
+                // Option B is one pick per tab: a new tile replaces the last, the same tile clears it.
+                if (look === "guided") {
+                  const on = listing.filters[tab].includes(t.id)
+                  listing.setFilters({ ...listing.filters, [tab]: on ? [] : [t.id] })
+                } else listing.toggle(tab, t.id)
+                // Option A keeps the shopper in the block to pick more; the chips below show what's applied.
+                if (look !== "check") scrollToResults()
               }}
               className="w-category-wayfinder-hero shrink-0 snap-start"
             />
           ))}
         </div>
-        <div className="flex justify-end gap-2">
+        <div className="flex items-center justify-end gap-2">
+          {look === "check" && <ActiveChips listing={listing} />}
           <Button variant="outline" size="icon" aria-label="Previous" disabled={!canPrev} onClick={() => scroll(-1)}>
             <ArrowLeftIcon />
           </Button>
@@ -299,7 +423,10 @@ export function CollectionHero({ listing }: { listing: Listing }) {
   const flow = useFlow()
   // Full-flow study (Flows A and B): the header's Design Your Own and Ready to Ship pages follow Figma "Hero Fix"
   // (8265:101093): "… Engagement Ring" titles, no eyebrow, the mode toggle under the title, then the copy.
-  const study = !!flow?.study
+  const final = isFinalFlow(flow?.base)
+  // The finalised flows follow the same Figma hero ("Customizer Hero", 10068:182684): toggle under the title.
+  const study = !!flow?.study || final
+  const look = final ? (flow?.config.hero === "B" ? "guided" : "check") : undefined
   const title =
     mode === "rts"
       ? study
@@ -368,7 +495,7 @@ export function CollectionHero({ listing }: { listing: Listing }) {
 
         {/* Desktop carousel */}
         <div className="hidden min-w-0 flex-1 lg:flex">
-          <ExploreCarousel key={`${mode}-${collection?.slug ?? ""}`} listing={listing} />
+          <ExploreCarousel key={`${mode}-${collection?.slug ?? ""}`} listing={listing} look={look} />
         </div>
       </div>
       <ExploreDrawer listing={listing} open={drawer} onClose={() => setDrawer(null)} />

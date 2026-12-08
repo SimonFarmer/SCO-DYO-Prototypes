@@ -1,3 +1,4 @@
+import { flowSettingFor } from "@/data/flow-settings"
 import { useEffect, useMemo } from "react"
 import { useNavigate, useSearchParams } from "react-router"
 import {
@@ -187,6 +188,9 @@ export function simulate(shopBy: ShopBy, p: StonePrefs, settingPrice: number) {
   // Size + Budget: this size's prices inside the budget.
   const overlap = sizeRing && shopBy === "both" ? { lo: Math.max(sizeRing.lo, budgetLo), hi: Math.min(sizeRing.hi, budgetHi) } : null
   const fits = !overlap || overlap.hi >= overlap.lo
+  // Size + Budget past the top of the budget: how far the cheapest ring at this size is over it (Figma "Carat Over
+  // Budget", 10287:9863: "Selection is +$4,075 above your budget"). A size below the band is cheaper, not over.
+  const overBy = shopBy === "both" && !inBudget && sizeRing && sizeRing.lo > budgetHi ? sizeRing.lo - budgetHi : null
   // Nothing to show: none in the budget (budget first) or no stones at this size.
   const blocked = shopBy === "budget" ? !available : !row
 
@@ -205,6 +209,7 @@ export function simulate(shopBy: ShopBy, p: StonePrefs, settingPrice: number) {
     sizeRing,
     overlap: overlap && fits ? overlap : null,
     inBudget,
+    overBy,
     pickMode,
     blocked,
     stoneMin: Math.max(0, budgetLo - settingPrice),
@@ -287,7 +292,7 @@ export function firstStoneQuery(variant: StonePreferenceVariant["id"], shape: st
 /** Test 2's useStonePrefs for the flow: t2 from the flow config, priced with the build's setting, flow URLs. */
 export function useFlowStonePrefs() {
   const flow = useFlow()
-  const { setting } = useRingBuild()
+  const { setting, settingId } = useRingBuild()
   const variantId = flow?.config.t2 ?? "B"
   const variant = STONE_PREFERENCE_VARIANTS[variantId]
   const [params] = useSearchParams()
@@ -324,5 +329,7 @@ export function useFlowStonePrefs() {
   /** Link to a flow stone step, carrying the current preferences. */
   const href = (step: FlowStoneStep, extra?: Record<string, string>) => inFlow(flowStonePath(step, prefsQuery(variantId, prefs, extra)))
 
-  return { variant, prefs, sim, update, setSize, filters, matching, prices, picks, matchedBy, href, setting }
+  // Finalised flows: the shapes the chosen setting takes (Figma "Incompatible Shapes", 10296:110428).
+  const settingShapes = flowSettingFor(settingId).shapes
+  return { variant, prefs, sim, update, setSize, filters, matching, prices, picks, matchedBy, href, setting, settingShapes }
 }

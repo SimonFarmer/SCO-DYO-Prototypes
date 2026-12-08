@@ -1,4 +1,5 @@
 import { useNavigate } from "react-router"
+import { CaretLeftIcon } from "@phosphor-icons/react"
 import { SectionDivider, StepIntro } from "@/components/dyo/finishing-sections"
 import {
   BudgetLine,
@@ -12,12 +13,12 @@ import {
   useSectionClass,
 } from "@/components/stones/preference-parts"
 import { StoneCtas } from "@/components/stones/stone-ctas"
-import { formatSize, gemById, shapesFor, snapSize, stoneShape, stoneType } from "@/data/stones"
+import { STONE_SHAPES, formatSize, gemById, shapesFor, snapSize, stoneShape, stoneType } from "@/data/stones"
 import { useFlowStoneTypes, useStudyViewAll } from "@/flow/study/study"
 import { formatPrice } from "@/lib/format"
 import type { ShopBy } from "@/pages/test-2/variants"
 import { useFlowStonePrefs, type StonePrefs, type StoneSim } from "./simulator"
-import { useStepNumber } from "@/flow/flow-context"
+import { isFinalFlow, useFlow, useStepNumber } from "@/flow/flow-context"
 import { FlowStoneStepLayout as StoneStepLayout } from "./stone-step-layout"
 
 /** Ranges to the nearest $5, so the exact end prices show (concept). */
@@ -35,7 +36,7 @@ export function stoneName(p: StonePrefs, shapeId: string) {
  * green band is the sizes in stock at the budget. Budget first holds the handle inside it (the chosen size
  * is kept in the URL, so widening the budget restores it); Size + Budget lets it go outside.
  */
-export function SizeSection({ sim, setSize, shopBy }: { sim: StoneSim; setSize: (v: number) => void; shopBy: ShopBy }) {
+export function SizeSection({ sim, setSize, shopBy, final = false }: { sim: StoneSim; setSize: (v: number) => void; shopBy: ShopBy; final?: boolean }) {
   const withBand = shopBy !== "size"
   const band = withBand && sim.budgetSizes.length ? { from: sim.budgetSizes[0], to: sim.budgetSizes[sim.budgetSizes.length - 1] } : null
   // Budget first can't show a size with nothing in the budget; Size + Budget still can.
@@ -49,14 +50,45 @@ export function SizeSection({ sim, setSize, shopBy }: { sim: StoneSim; setSize: 
       {noBudgetStock ? (
         <StockNote>No stones at this budget. Try widening it.</StockNote>
       ) : (
-        <SizeLine scale={sim.sizes} value={sim.size} onChange={(v) => setSize(snapSize(v, sim.sizes))} largest={sim.largest} band={band} />
+        <SizeLine
+          scale={sim.sizes}
+          value={sim.size}
+          onChange={(v) => setSize(snapSize(v, sim.sizes))}
+          largest={sim.largest}
+          band={band}
+          // Finalised flows: past the band, the sizes up to the handle are tinted pink (Figma "Carat Over Budget").
+          over={final && sim.overBy !== null}
+        />
       )}
     </section>
   )
 }
 
+/** The setting's incompatible shapes for the shape row (Figma "Incompatible Shapes", 10296:110428). */
+// eslint-disable-next-line react-refresh/only-export-components
+export function settingUnavailable(settingShapes: string[], settingName: string) {
+  const name = settingName.replace(/ Engagement Ring$/, "")
+  return {
+    shapes: STONE_SHAPES.map((s) => s.id).filter((id) => !settingShapes.includes(id)),
+    note: (label: string) => `${label} isn't available for the ${name} setting`,
+  }
+}
+
 /** Total ring budget section. Handles in the budget modes; in Carat first, only the size's price band. */
-export function BudgetSection({ sim, update, interactive, withBand }: { sim: StoneSim; update: (p: Partial<StonePrefs>) => void; interactive: boolean; withBand: boolean }) {
+export function BudgetSection({
+  sim,
+  update,
+  interactive,
+  withBand,
+  final = false,
+}: {
+  sim: StoneSim
+  update: (p: Partial<StonePrefs>) => void
+  interactive: boolean
+  withBand: boolean
+  /** Finalised flows: the over-budget projection and the min/max fields (Figma "Budget-led Diamond Preview") */
+  final?: boolean
+}) {
   const section = useSectionClass()
   return (
     <section className={section}>
@@ -70,6 +102,8 @@ export function BudgetSection({ sim, update, interactive, withBand }: { sim: Sto
           hi={sim.budgetHi}
           onChange={interactive ? (budgetLo, budgetHi) => update({ budgetLo, budgetHi }) : undefined}
           band={withBand ? sim.sizeRing : null}
+          projection={final && sim.overBy ? sim.sizeRing?.lo : null}
+          fields={final && interactive}
         />
       )}
     </section>
@@ -86,8 +120,10 @@ export function FlowStonePreferences() {
   const navigate = useNavigate()
   const viewAll = useStudyViewAll()
   const stoneTypes = useFlowStoneTypes()
-  const { variant, prefs, sim, update, setSize, matching, prices, href, setting } = useFlowStonePrefs()
+  const { variant, prefs, sim, update, setSize, matching, prices, href, setting, settingShapes } = useFlowStonePrefs()
   const stoneStep = useStepNumber("stone")
+  const flow = useFlow()
+  const final = isFinalFlow(flow?.base)
   const { shopBy } = variant
   const set = setting.price
 
@@ -95,8 +131,8 @@ export function FlowStonePreferences() {
   const stonePrice = prices ? range(prices.stone.lo, prices.stone.hi) : "—"
   const total = prices ? range(prices.ring.lo, prices.ring.hi) : "—"
 
-  const size = <SizeSection sim={sim} setSize={setSize} shopBy={shopBy} />
-  const budget = <BudgetSection sim={sim} update={update} interactive={shopBy !== "size"} withBand={shopBy === "size"} />
+  const size = <SizeSection sim={sim} setSize={setSize} shopBy={shopBy} final={final} />
+  const budget = <BudgetSection sim={sim} update={update} interactive={shopBy !== "size"} withBand={shopBy === "size"} final={final} />
 
   return (
     <div data-variant={variant.id}>
@@ -106,10 +142,26 @@ export function FlowStonePreferences() {
           title="Find your Stone"
           subtitle="Tell us what you're looking for and we'll recommend stones to suit your ring and budget."
         />
+        {/* Finalised flows (Figma 10286:16139): back to the setting step, the build kept. */}
+        {final && flow && (
+          <button
+            type="button"
+            onClick={() => flow.goToStep("setting", "edit")}
+            className="-mt-4 flex h-6 cursor-pointer items-center gap-0.5 self-start type-label-xs text-primary underline"
+          >
+            <CaretLeftIcon className="size-4" />
+            Back to settings
+          </button>
+        )}
         <SectionDivider />
         {/* Natural diamonds, plus lab-grown in the study; the rest show "not part of this test". */}
         <StoneTypeToggle value={prefs.type} onChange={(type) => (stoneTypes.carries(type) ? update({ type }) : stoneTypes.notCarried())} />
-        <ShapeSelector value={sim.scope.shape} onChange={(shape) => update({ shape })} offered={shapesFor(prefs.type, prefs.gem)} />
+        <ShapeSelector
+          value={sim.scope.shape}
+          onChange={(shape) => update({ shape })}
+          offered={shapesFor(prefs.type, prefs.gem)}
+          unavailable={final ? settingUnavailable(settingShapes, setting.name) : undefined}
+        />
         {prefs.type === "gemstone" && <GemSelector value={prefs.gem} onChange={(gem) => update({ gem })} />}
         <SectionDivider />
         {/* Carat first leads with size; the budget modes lead with the budget handles. */}
@@ -132,10 +184,12 @@ export function FlowStonePreferences() {
               desc: (
                 <>
                   {stoneName(prefs, sim.scope.shape)} (<span className="font-semibold">{formatSize(sim.size, sim.sizes.unit)} ±</span>
-                  {shopBy === "both" && (sim.inBudget ? ", in your budget" : ", outside your budget")})
+                  {shopBy === "both" && !(final && sim.overBy) && (sim.inBudget ? ", in your budget" : ", outside your budget")})
                 </>
               ),
               price: stonePrice,
+              // Finalised flows: over budget, the price in red and a red note under the row (Figma "Carat Over Budget").
+              ...(final ? { over: sim.overBy !== null, note: sim.overBy ? `Selection is +${formatPrice(sim.overBy)} above your budget` : null } : {}),
             },
           ]}
           total={total}

@@ -1,6 +1,6 @@
 import { useNavigate } from "react-router"
 import { flowMetalFor, flowSettingFor } from "@/data/flow-settings"
-import { useFlow } from "@/flow/flow-context"
+import { isFinalFlow, useFlow } from "@/flow/flow-context"
 import { FLOW_CRUMBS } from "@/flow/flow-paths"
 import { firstStoneQuery, flowStonePath } from "@/flow/stone/simulator"
 import { SettingPdp } from "@/flow/pages/setting-pdp"
@@ -30,7 +30,8 @@ export function FlowSettingPdp() {
         initialShape: shape,
         breadcrumb: flow.config.crumbs ? FLOW_CRUMBS.setting(settingId) : null,
         // The full-flow study previews the stone shape in the buy form rather than the gallery's dropdown.
-        shapeInForm: flow.study != null,
+        shapeInForm: flow.study != null || isFinalFlow(flow.base),
+        final: isFinalFlow(flow.base),
         // On to step 2, stone preferences, in the shape the shopper came in with when this setting takes it,
         // otherwise the setting's own default shape (a marquise halo starts on marquise, not round).
         onSelect: () => {

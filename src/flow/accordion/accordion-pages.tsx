@@ -9,8 +9,10 @@ import {
   useFinishingOverlays,
 } from "@/components/dyo/finishing-sections"
 import { ProductGallery } from "@/components/dyo/product-gallery"
+import { RingSummary } from "@/components/dyo/ring-summary"
 import { DyoAssurances, MetalSelector } from "@/components/pdp/setting-buy-form"
 import { SettingGallery } from "@/components/pdp/setting-gallery"
+import { PdpStickyBar } from "@/components/pdp/pdp-sticky-bar"
 import { StonePreviewMenu } from "@/components/pdp/stone-preview-menu"
 import { useNotInTest } from "@/components/prototype/not-in-test"
 import { Breadcrumb } from "@/components/site/breadcrumb"
@@ -22,13 +24,13 @@ import { Button } from "@/components/ui/button"
 import { CLASSIC_CROWN, ENGRAVING, type GalleryImage } from "@/data/dyo"
 import { SHAPES } from "@/data/plp"
 import { flowMetalFor, flowSettingFor } from "@/data/flow-settings"
-import { galleryFor } from "@/data/products"
+import { METALS, galleryFor } from "@/data/products"
 import { formatSize, shapesFor, stoneShape, stoneTitle, stoneType, toQuickviewDiamond, type StonePick } from "@/data/stones"
-import { useFlow } from "@/flow/flow-context"
+import { isFinalFlow, useFlow } from "@/flow/flow-context"
 import { FLOW_CRUMBS, FLOW_ROUTES } from "@/flow/flow-paths"
 import { useFlowRingGallery } from "@/flow/ring-images"
 import { FlowStoneGallery } from "@/flow/stone/flow-stone-gallery"
-import { BudgetSection, SizeSection, stoneName } from "@/flow/stone/preferences-page"
+import { BudgetSection, SizeSection, settingUnavailable, stoneName } from "@/flow/stone/preferences-page"
 import { Basis, picksHeading } from "@/flow/stone/recommendations-page"
 import { firstStoneQuery, flowStonePath, effectiveShape, useFlowStonePrefs } from "@/flow/stone/simulator"
 import { useFlowSelectDiamond } from "@/flow/stone/use-flow-stone"
@@ -52,11 +54,27 @@ import { RecommendationsSheet } from "./recommendations-sheet"
 const COLUMNS = "grid lg:grid-cols-[826fr_606fr] lg:gap-2"
 
 /** Header, the product breadcrumb, then gallery and panel side by side (stacked on phones), footer, mobile bar. */
-function AccordionFrame({ gallery, panel, galleryFull = true }: { gallery: ReactNode; panel: ReactNode; galleryFull?: boolean }) {
+function AccordionFrame({
+  gallery,
+  panel,
+  galleryFull = true,
+  stickyBar,
+}: {
+  gallery: ReactNode
+  panel: ReactNode
+  galleryFull?: boolean
+  /**
+   * Finalised accordion, phones (Figma "Mobile – Sticky Preview Bar", 10263:510631 / 10299:41252): once the gallery has
+   * scrolled away, a bar under the header with the ring, the setting, its metal and what's previewed; no price.
+   */
+  stickyBar?: { image: string; title: string; specs: string[] }
+}) {
   const flow = useFlow()
   const { settingId } = useRingBuild()
   const panelRef = useRef<HTMLDivElement>(null)
   const panelHeight = useElementHeight(panelRef)
+  const asideRef = useRef<HTMLElement>(null)
+  const neverDesktop = useRef<HTMLElement>(null)
   // No jump to the top here: the panel scrolls the page to the current step (BuildPanel).
   return (
     <div className="min-h-svh bg-background">
@@ -69,8 +87,8 @@ function AccordionFrame({ gallery, panel, galleryFull = true }: { gallery: React
         )}
         <div className={COLUMNS}>
           {/* A single preview image stays in view while the panel scrolls; long galleries scroll beside a sticky panel. */}
-          <div className={cn(!galleryFull && "transition-[top] duration-300 ease-out lg:sticky lg:top-(--header-offset) lg:self-start lg:pb-8")}>{gallery}</div>
-          <aside className="px-margin pt-8 pb-12 lg:px-14 lg:pt-5">
+          <div className={cn("min-w-0", !galleryFull && "transition-[top] duration-300 ease-out lg:sticky lg:top-(--header-offset) lg:self-start lg:pb-8")}>{gallery}</div>
+          <aside ref={asideRef} className="px-margin pt-8 pb-12 lg:px-14 lg:pt-5">
             {/* As the setting PDP's long-scroll buy form: when the panel is taller than the screen it scrolls with the
                 page until its bottom is in view, then sticks there while the gallery carries on scrolling. */}
             <div
@@ -89,6 +107,19 @@ function AccordionFrame({ gallery, panel, galleryFull = true }: { gallery: React
       </main>
       <SiteFooter contained />
       <MobileBottomNav />
+      {stickyBar && isFinalFlow(flow?.base) && (
+        <div className="lg:hidden">
+          <PdpStickyBar
+            image={stickyBar.image}
+            imageAlt={stickyBar.title}
+            title={stickyBar.title}
+            specs={stickyBar.specs}
+            price=""
+            showFrom={neverDesktop}
+            mobileFrom={asideRef}
+          />
+        </div>
+      )}
     </div>
   )
 }
@@ -130,10 +161,14 @@ export function AccordionSetting() {
   const { carat } = setting.previewStone
   const shapeLabel = SHAPES.find((s) => s.id === previewShape)?.label ?? setting.previewStone.shape
   const media = galleryFor(setting, metal, previewShape)
+  // Finalised accordion, starting with a stone (Figma 10260:113509): the gallery says it's the shopper's own stone.
+  const yourStone = isFinalFlow(flow?.base) && stoneFirst && previewShape === stone.shape.toLowerCase()
+  const previewLabel = yourStone ? `Your Stone: ${shapeLabel} ∙ ${stone.carat} ct` : `Previewing: ${shapeLabel} ∙ ${carat.toFixed(2)} ct`
   const total = formatPrice(built.price + (stoneFirst ? stone.price : 0))
   // Full-flow study: the stone shape preview is a "Preview a Stone Shape" selector in the panel (as Test 1 G), every
   // shape the setting takes, instead of the gallery's dropdown. On phones a pick glides back up to the new preview.
-  const shapeInForm = flow?.study != null
+  // The finalised accordion too (Figma 10260:113197: "Preview a Stone Shape" inside the Setting step).
+  const shapeInForm = flow?.study != null || isFinalFlow(flow?.base)
   const previewShapeInForm = (next: string) => {
     if (next === previewShape) return
     setPreviewShape(next)
@@ -151,11 +186,16 @@ export function AccordionSetting() {
 
   return (
     <AccordionFrame
+      stickyBar={{
+        image: media[0]?.src ?? "",
+        title: setting.name.replace(/ Engagement Ring$/, ""),
+        specs: [METALS[metal].label, previewLabel],
+      }}
       gallery={
         <SettingGallery
           key={metal}
           media={media}
-          previewLabel={`Previewing: ${shapeLabel} ∙ ${carat.toFixed(2)} ct`}
+          previewLabel={previewLabel}
           // The full-flow study previews the shape in the panel instead (below the metal).
           previewMenu={
             shapeInForm ? undefined : (
@@ -163,6 +203,7 @@ export function AccordionSetting() {
             )
           }
           previewShape={previewShape}
+          mobileNav={isFinalFlow(flow?.base) ? "scroll" : undefined}
         />
       }
       panel={
@@ -222,7 +263,8 @@ export function AccordionStone() {
   const navigate = useNavigate()
   const recommendations = useLocation().pathname.endsWith("/recommendations")
   const selectDiamond = useFlowSelectDiamond()
-  const { variant, prefs, sim, update, setSize, matching, prices, picks: flowPicks, matchedBy, href, setting } = useFlowStonePrefs()
+  const { variant, prefs, sim, update, setSize, matching, prices, picks: flowPicks, matchedBy, href, setting, settingShapes } = useFlowStonePrefs()
+  const final = isFinalFlow(flow?.base)
   const viewAll = useStudyViewAll()
   const stoneTypes = useFlowStoneTypes()
   const { shopBy } = variant
@@ -232,8 +274,8 @@ export function AccordionStone() {
   // Same numbers as the /flow preferences page's Price Explained: the matching stones, so the sum adds up.
   const stonePrice = prices ? range(prices.stone.lo, prices.stone.hi) : "—"
   const total = prices ? range(prices.ring.lo, prices.ring.hi) : "—"
-  const size = <SizeSection sim={sim} setSize={setSize} shopBy={shopBy} />
-  const budget = <BudgetSection sim={sim} update={update} interactive={shopBy !== "size"} withBand={shopBy === "size"} />
+  const size = <SizeSection sim={sim} setSize={setSize} shopBy={shopBy} final={final} />
+  const budget = <BudgetSection sim={sim} update={update} interactive={shopBy !== "size"} withBand={shopBy === "size"} final={final} />
   const shapeLabel = stoneShape(effectiveShape(prefs)).label
 
   // Matched as View All is (size and budget together where they meet: simulator matchMode).
@@ -248,7 +290,8 @@ export function AccordionStone() {
 
   // The full-flow study shows the recommendations in the stone step itself, as stacked tiles (the step-by-step
   // flow's page, Test 2's tiles) rather than in the drawer. The first pick starts selected, as on that page.
-  const inline = flow?.study != null
+  // The finalised accordion as well (Figma 10286:27549: the picks replace the preferences inside the Stone step).
+  const inline = flow?.study != null || isFinalFlow(flow?.base)
   const [chosenKind, setChosenKind] = useState<StonePick["kind"] | null>(null)
   const [wasRecs, setWasRecs] = useState(recommendations)
   if (wasRecs !== recommendations) {
@@ -260,6 +303,16 @@ export function AccordionStone() {
 
   return (
     <AccordionFrame
+      stickyBar={{
+        image: setting.image,
+        title: setting.name.replace(/ Engagement Ring$/, ""),
+        specs: [
+          setting.metal,
+          chosenPick
+            ? `Selected: ${shapeLabel} ∙ ${formatSize(chosenPick.stone.size, sim.sizes.unit)}`
+            : `Previewing: ${shapeLabel} ∙ ${formatSize(sim.size, sim.sizes.unit)}`,
+        ],
+      }}
       galleryFull={false}
       // 8px side gutter, lined up with the breadcrumb (as the /flow stone step).
       gallery={<div className="px-2"><FlowStoneGallery shape={effectiveShape(prefs)} size={chosenPick?.stone.size ?? sim.size} mode="preview" /></div>}
@@ -275,9 +328,14 @@ export function AccordionStone() {
                 desc: (
                   <>
                     {stoneName(prefs, sim.scope.shape)} (<span className="font-semibold">{formatSize(sim.size, sim.sizes.unit)} ±</span>)
+                    {/* Finalised accordion over budget: the note sits right under the stone line (Figma 10301:4740090). */}
+                    {final && sim.overBy !== null && (
+                      <span className="mt-1 block text-tertiary">Selection is +{formatPrice(sim.overBy)} above your budget</span>
+                    )}
                   </>
                 ),
                 value: stonePrice,
+                over: final && sim.overBy !== null,
               },
             ]}
             total={ringTotal}
@@ -310,7 +368,12 @@ export function AccordionStone() {
               <>
                 {/* Natural diamonds, plus lab-grown in the study; the rest show "not part of this test". */}
                 <StoneTypeToggle value={prefs.type} onChange={(type) => (stoneTypes.carries(type) ? update({ type }) : stoneTypes.notCarried())} />
-                <ShapeSelector value={sim.scope.shape} onChange={(shape) => update({ shape })} offered={shapesFor(prefs.type, prefs.gem)} />
+                <ShapeSelector
+                  value={sim.scope.shape}
+                  onChange={(shape) => update({ shape })}
+                  offered={shapesFor(prefs.type, prefs.gem)}
+                  unavailable={final ? settingUnavailable(settingShapes, setting.name) : undefined}
+                />
                 {shopBy === "size" ? (
                   <>
                     {size}
@@ -405,7 +468,12 @@ function useStep3Gallery() {
 
 /** Finishing Touches (Lucid "Step 3 – Finishing Touches: personalize & size"): Test 4 B's sections in the panel. */
 export function AccordionFinish() {
+  const flow = useFlow()
+  // Finalised accordion (Figma "Finishing Touches" accordion, 10298:345847): personalization, the wedding band and the
+  // ring size, then the ring summary and Add to Cart in the step; no separate review.
+  const final = isFinalFlow(flow?.base)
   const go = useGo()
+  const addToBag = useStudyAddToBag(() => go(FLOW_ROUTES.added))
   const notInTest = useNotInTest()
   const { open, sheets } = useFinishingOverlays(null)
   const { ringSize } = useRingBuild()
@@ -420,8 +488,38 @@ export function AccordionFinish() {
       document.getElementById("ring-size")?.scrollIntoView({ behavior: "smooth", block: "start" })
       return
     }
-    go(FLOW_ROUTES.review)
+    if (final) addToBag()
+    else go(FLOW_ROUTES.review)
   }
+
+  if (final)
+    return (
+      <AccordionFrame
+        gallery={<div className="lg:-mt-2"><ProductGallery images={gallery} /></div>}
+        panel={
+          <div className="flex flex-col gap-6">
+            <BuildPanel current="finishing" ringTotal={total} lines={lines} total={total}>
+              <PersonalizeSection onOpen={open} />
+              <WeddingBandSection onOpen={open} />
+              <RingSizeSection id="ring-size" onOpen={open} error={sizeError} />
+              <section aria-label="Ring summary" className="border-t border-muted pt-8">
+                <RingSummary onEditCrown={() => open("crown")} onEditEngraving={() => open("engraving")} />
+              </section>
+              <div className="flex flex-col gap-2">
+                <Button className="w-full" onClick={proceed}>
+                  Add to Cart
+                </Button>
+                <SaveAndHint />
+              </div>
+            </BuildPanel>
+            <DyoAssurances />
+            <DyoDeliveryOptions />
+            <ChatLink />
+            {sheets}
+          </div>
+        }
+      />
+    )
 
   return (
     <AccordionFrame

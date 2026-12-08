@@ -4,7 +4,7 @@ import { DiamondQuickview } from "@/components/diamond/diamond-quickview"
 import { Button } from "@/components/ui/button"
 import { RadioGroup } from "@/components/ui/radio-group"
 import { stoneTitle, toQuickviewDiamond, type StonePick } from "@/data/stones"
-import { useFlow } from "@/flow/flow-context"
+import { isFinalFlow, useFlow } from "@/flow/flow-context"
 import { PickTile, pickHeadline } from "@/flow/stone/recommendations-page"
 import { PickQuickview } from "@/flow/study/study-quickviews"
 
@@ -43,8 +43,12 @@ export function InlineRecommendations({
   viewAll: ReactNode
 }) {
   const [quickview, setQuickview] = useState<StonePick | null>(null)
-  // Part 3: the pick's own Quickview, saying why it was picked (Figma 8287:14562).
-  const whyPicked = useFlow()?.study?.part === 3
+  const flow = useFlow()
+  // Finalised accordion (Figma 10286:27549): "Change preferences", and each tile with its ring total.
+  const final = isFinalFlow(flow?.base)
+  // Part 3: the pick's own Quickview, saying why it was picked (Figma 8287:14562). The finalised flows' Diamond
+  // Quickview says why too (Figma "Diamond Quickview", 10302:17728).
+  const whyPicked = flow?.study?.part === 3 || final
   return (
     <div className="flex flex-col gap-6 animate-in fade-in duration-200">
       <div className="flex flex-col gap-4.5">
@@ -54,7 +58,7 @@ export function InlineRecommendations({
           className="flex h-6 cursor-pointer items-center gap-0.5 self-start type-label-xs text-primary underline"
         >
           <CaretLeftIcon className="size-4" />
-          Edit preferences
+          {final ? "Change preferences" : "Edit preferences"}
         </button>
         <div className="flex flex-col gap-2">
           <h2 className="type-h4 text-primary">{heading}</h2>
@@ -71,6 +75,7 @@ export function InlineRecommendations({
               onSelect={() => onChoose(p.kind)}
               onDetails={() => setQuickview(p)}
               headline={pickHeadline(p, bySize)}
+              withTotal={final}
             />
           ))}
         </RadioGroup>

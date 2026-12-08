@@ -3,11 +3,13 @@ import { Dialog as DialogPrimitive } from "@base-ui/react/dialog"
 import { HeartStraightIcon, PlayIcon, XIcon } from "@phosphor-icons/react"
 import { PriceExplained } from "@/components/diamond/diamond-buy-form"
 import { SpecList } from "@/components/diamond/diamond-specs"
+import { Spin360 } from "@/components/diamond/spin-360"
 import { useNotInTest } from "@/components/prototype/not-in-test"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent } from "@/components/ui/dialog"
 import { diamondTitle, type Diamond } from "@/data/diamonds"
 import { stoneImage, stoneSpecs, stoneTitle, type StonePick } from "@/data/stones"
+import { isFinalFlow, useFlow } from "@/flow/flow-context"
 import { SpecStrip, pickHeadline } from "@/flow/stone/recommendations-page"
 import { formatPrice } from "@/lib/format"
 
@@ -105,6 +107,14 @@ export function PickQuickview({
   const notInTest = useNotInTest()
   const pick = useLast(current)
   const cert = pick?.stone.type === "lab" ? "IGI" : "GIA"
+  // Finalised flows: the 360° button turns the stone (Spin360, with its rotate hint); the study says it's out of scope.
+  const final = isFinalFlow(useFlow()?.base)
+  const [playing, setPlaying] = useState(false)
+  const [shown, setShown] = useState(current)
+  if (current !== shown) {
+    setShown(current)
+    setPlaying(false)
+  }
   return (
     <Dialog open={current !== null} onOpenChange={(o) => !o && onClose()}>
       <DialogContent
@@ -114,16 +124,17 @@ export function PickQuickview({
         {pick && (
           <>
             {/* The stone's photo, full bleed (phones: a band above the details). */}
-            <div className="relative flex shrink-0 items-center justify-center bg-secondary max-md:h-60">
+            <div className="relative flex shrink-0 items-center justify-center overflow-hidden bg-secondary max-md:h-60">
               <img src={stoneImage(pick.stone).src} alt={`${stoneTitle(pick.stone)}, 360° view`} className="size-full object-contain md:aspect-square" />
-              <button
+              {playing && <Spin360 src={stoneImage(pick.stone).src} alt={stoneTitle(pick.stone)} onStop={() => setPlaying(false)} />}
+              {!playing && <button
                 type="button"
-                onClick={() => notInTest("The 360° video")}
+                onClick={() => (final ? setPlaying(true) : notInTest("The 360° video"))}
                 className="absolute right-3 bottom-3 flex h-6 cursor-pointer items-center gap-2 p-1 text-xxs leading-3 font-semibold tracking-[1px] text-primary uppercase"
               >
                 <PlayIcon className="size-4" />
                 360°
-              </button>
+              </button>}
             </div>
 
             <div className="flex min-h-0 flex-1 flex-col">

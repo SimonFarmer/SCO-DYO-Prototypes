@@ -395,7 +395,7 @@ export function fourCs(d: Diamond): FourC[] {
       summary: CLARITY_SUMMARY[d.clarity],
       definition: ["Clarity measures visible inclusions on a scale from IF (highest) to I3 (lowest)."],
     },
-    {
+    fancyColor(d) ?? {
       key: "color",
       label: "Color",
       value: d.color,
@@ -405,6 +405,28 @@ export function fourCs(d: Diamond): FourC[] {
       definition: ["Colour Grade helps compare diamonds from D (brightest white) to M (warmest tone)."],
     },
   ]
+}
+
+/**
+ * Fancy-color diamonds (the finalised build's lab-grown "Fancy Vivid Yellow" and so on) aren't on the D–M scale: they
+ * are graded by hue and intensity, Fancy, Fancy Intense, Fancy Vivid, so the meter shows the intensity.
+ */
+const FANCY_INTENSITY = ["Fancy", "Fancy Intense", "Fancy Vivid"]
+function fancyColor(d: Diamond): FourC | null {
+  const m = /^(Fancy(?: Intense| Vivid)?) (\w+)$/.exec(d.color)
+  if (!m) return null
+  const level = FANCY_INTENSITY.indexOf(m[1]) + 1
+  const hue = m[2].toLowerCase()
+  const summary = level === 3 ? `The richest, most saturated ${hue}.` : level === 2 ? `A strong, clear ${hue}.` : `A soft, even ${hue}.`
+  return {
+    key: "color",
+    label: "Color",
+    value: d.color,
+    level,
+    segments: FANCY_INTENSITY.length,
+    summary,
+    definition: ["Fancy colors are graded by hue and intensity, from Fancy to Fancy Intense and Fancy Vivid, the most saturated."],
+  }
 }
 
 /** “Where it shines” / “What to know” bullets for the report card. */
@@ -423,7 +445,8 @@ export function expertTake(d: Diamond) {
   else if (clarity >= 5) shines.push(`${d.clarity} clarity is eye-clean`)
 
   const color = COLOR_GRADES.indexOf(d.color)
-  if (color <= 3) know.push(`${d.color} color shows slight warmth in white metals`)
+  if (/^Fancy/.test(d.color)) shines.push(`${d.color} color, set off best by yellow or rose gold prongs`)
+  else if (color <= 3) know.push(`${d.color} color shows slight warmth in white metals`)
   else if (color >= 6) shines.push(`${d.color} color looks bright white in any metal`)
 
   if (know.length === 0) know.push("Priced above similar stones with lower color or clarity grades")

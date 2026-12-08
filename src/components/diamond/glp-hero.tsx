@@ -442,9 +442,11 @@ export function GlpHero({ listing }: { listing: DiamondListing }) {
         <div className="flex flex-col gap-6 lg:w-guided-intent lg:shrink-0 lg:gap-8 lg:border-r lg:border-border-subtle lg:pr-16 lg:pb-7">
           <div className="flex flex-col gap-6 lg:gap-4">
             <div className="flex flex-col gap-3">
-              <p className="type-label-xs text-muted-foreground">
-                Design Your Own <span className="font-normal">∙</span> <span className="font-medium">Select Your Stone</span>
-              </p>
+              {hero.eyebrow !== null && (
+                <p className="type-label-xs text-muted-foreground">
+                  Design Your Own <span className="font-normal">∙</span> <span className="font-medium">Select Your Stone</span>
+                </p>
+              )}
               <h1 className="type-h2 text-primary">{hero.title}</h1>
             </div>
             <ExplorePills filters={listing.filters} onOpen={setDrawer} />

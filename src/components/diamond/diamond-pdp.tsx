@@ -1,5 +1,6 @@
 import { useRef, type ReactNode } from "react"
 import { DiamondBuyForm } from "@/components/diamond/diamond-buy-form"
+import type { ComponentProps } from "react"
 import { AboutDiamondBlock, DiamondGallery, FourCsReportCard } from "@/components/diamond/diamond-pdp-sections"
 import type { SpecLayout } from "@/components/diamond/diamond-specs"
 import { DyoStepper, type DyoStart } from "@/components/dyo/dyo-stepper"
@@ -27,13 +28,19 @@ interface DiamondPdpProps {
   start?: DyoStart
   /** In place of the breadcrumb: the full-flow study's way back to where the shopper opened this stone. */
   backBar?: ReactNode
+  /** Finalised build: the journey's step bar (null: none, loose diamond shopping). Default: the flow's stepper. */
+  stepper?: ReactNode | null
+  /** Finalised build: extra buy-form settings (description + details drawer, Price Explained, journey actions). */
+  buyForm?: Pick<ComponentProps<typeof DiamondBuyForm>, "description" | "priceExplained" | "actions" | "onViewDetails">
+  /** Finalised build: the gallery's 360° tile turns the stone, with drag/swipe instructions. */
+  spin360?: boolean
 }
 
 /**
  * Diamond PDP — DYO step 2 (Figma “Diamond PDP — DYO Step 9”, 7375:129294 / 7375:134699).
  * Shared by Test 3.1 (full-details destination) and Test 3.2 (spec layouts).
  */
-export function DiamondPdp({ diamond, specLayout, onSelect, stickyBar = false, start = "setting", backBar }: DiamondPdpProps) {
+export function DiamondPdp({ diamond, specLayout, onSelect, stickyBar = false, start = "setting", backBar, stepper, buyForm, spin360 = false }: DiamondPdpProps) {
   const flow = useFlow()
   const aboutRef = useRef<HTMLElement>(null)
   const fourCsRef = useRef<HTMLDivElement>(null)
@@ -59,7 +66,7 @@ export function DiamondPdp({ diamond, specLayout, onSelect, stickyBar = false, s
     <div className="min-h-screen bg-background">
       {/* Full flow: live header navigation and the flow breadcrumb; Test 3 keeps them inert. */}
       <SiteHeader contained navigation={!!flow} />
-      <DyoStepper current={start === "stone" ? 1 : 2} start={start} showTotal={start !== "stone"} contained />
+      {stepper === undefined ? <DyoStepper current={start === "stone" ? 1 : 2} start={start} showTotal={start !== "stone"} contained /> : stepper}
       {stickyBar && (
         <PdpStickyBar
           image={diamond.image}
@@ -87,7 +94,7 @@ export function DiamondPdp({ diamond, specLayout, onSelect, stickyBar = false, s
         </div>
         <div className="grid lg:grid-cols-[826fr_606fr] lg:gap-2">
           <div className="px-2">
-            <DiamondGallery diamond={diamond} />
+            <DiamondGallery diamond={diamond} spin360={spin360} />
           </div>
           <aside ref={buyFormRef} className="px-margin pb-8 lg:px-14 lg:pt-5">
             <div className="transition-[top] duration-300 ease-out lg:sticky lg:top-[calc(var(--header-offset)+var(--sticky-bar-offset,0px)+--spacing(5))]">
@@ -99,6 +106,7 @@ export function DiamondPdp({ diamond, specLayout, onSelect, stickyBar = false, s
                 // The flows: "Understand the 4Cs" goes down to the report card, and Select has no ⋯ menu beside it.
                 onUnderstand4Cs={flow ? scrollToFourCs : undefined}
                 moreMenu={!flow}
+                {...buyForm}
               />
             </div>
           </aside>
@@ -107,7 +115,7 @@ export function DiamondPdp({ diamond, specLayout, onSelect, stickyBar = false, s
         <div ref={fourCsRef}>
           <FourCsReportCard diamond={diamond} />
         </div>
-        <AboutDiamondBlock ref={aboutRef} diamond={diamond} />
+        <AboutDiamondBlock ref={aboutRef} diamond={diamond} description={buyForm?.description} />
         <ValuePropsBlock />
         <FeatureBlock
           eyebrow="Chosen by Our Experts"

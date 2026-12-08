@@ -33,6 +33,7 @@ import {
 import { useElementHeight } from "@/lib/hooks"
 import { useNotInTest } from "@/components/prototype/not-in-test"
 import { useStepNumber } from "@/flow/flow-context"
+import { useRingBuild } from "@/state/ring-build"
 import { cn, PAGE_MAX } from "@/lib/utils"
 import { SETTING_PDP_VARIANTS, type SettingPdpVariant } from "@/pages/test-1/variants"
 
@@ -54,6 +55,8 @@ export interface SettingPdpFlow {
    * setting takes, instead of the gallery's dropdown (the full-flow study).
    */
   shapeInForm?: boolean
+  /** Finalised flows: the refined buy form (rating, metal named beside its title, no ⋮ menu). */
+  final?: boolean
 }
 
 /**
@@ -83,6 +86,11 @@ export function SettingPdp({ variant: variantId, flow }: { variant: SettingPdpVa
     flow.initialShape && setting.shapes.includes(flow.initialShape) ? flow.initialShape : setting.shapes[0],
   )
   const shapeLabel = SHAPES.find((s) => s.id === previewShape)?.label ?? setting.previewStone.shape
+  // Finalised flows, starting with a stone (Figma 10260:118104): no preview stone; the gallery is labelled with the
+  // shopper's own stone ("Your Stone: Round ∙ 1.21 ct") while the shape preview stays on its shape.
+  const { stone: builtStone } = useRingBuild()
+  const yourStone = flow.final && stoneFirst && previewShape === builtStone.shape.toLowerCase()
+  const previewLabel = yourStone ? `Your Stone: ${shapeLabel} ∙ ${builtStone.carat} ct` : `Previewing: ${shapeLabel} ∙ ${carat.toFixed(2)} ct`
   const isThumbnails = variant.gallery === "thumbnails"
   // The stone preview dropdown swaps the hero image in every variant.
   const media = galleryFor(setting, metal, previewShape)
@@ -136,7 +144,7 @@ export function SettingPdp({ variant: variantId, flow }: { variant: SettingPdpVa
         image={media[0]?.src ?? ""}
         imageAlt={media[0]?.alt ?? setting.name}
         title={setting.name}
-        specs={[METALS[metal].label, `Previewing: ${shapeLabel} ∙ ${carat.toFixed(2)} ct`]}
+        specs={[METALS[metal].label, previewLabel]}
         price={formatPrice(price)}
         showFrom={productDetailsRef}
         mobileFrom={buyFormRef}
@@ -164,9 +172,10 @@ export function SettingPdp({ variant: variantId, flow }: { variant: SettingPdpVa
             <SettingGallery
               key={metal}
               media={media}
-              previewLabel={`Previewing: ${shapeLabel} ∙ ${carat.toFixed(2)} ct`}
+              previewLabel={previewLabel}
               previewMenu={previewMenu}
               previewShape={previewShape}
+              mobileNav={flow.final ? "scroll" : undefined}
             />
           )}
           <aside className="px-margin pt-8 pb-8 lg:px-14 lg:pt-5">
@@ -191,6 +200,7 @@ export function SettingPdp({ variant: variantId, flow }: { variant: SettingPdpVa
                 onViewDetails={viewDetails}
                 onSelect={flow.onSelect}
                 ctaRef={ctaRef}
+                final={flow.final}
                 teaser={variant.details === "teaser-drawer"}
                 afterMetal={
                   shapeInForm ? (

@@ -26,7 +26,9 @@ interface SettingGalleryProps {
  * (Figma SCO Drop 3a – PDP 5492:71771). "dots": no thumbnails; every photo swipes inline and a
  * "1 / 4" counter sits bottom-right of the slides (Figma SCO Drop 3b – Customizer 8242:61615).
  */
-export type MobileNav = "thumbnails" | "dots"
+export type MobileNav = "thumbnails" | "dots" | "scroll"
+/* "scroll" (finalised flows, Figma "Proposed: Scrollable Thumbnails" 10272:71679): every image swipes inline and gets a
+   72px thumbnail in one row that scrolls sideways (the fifth peeks off the edge); no "+X More" tile. */
 
 /** Images open the zoomable gallery; the zoom-in cursor is the only affordance (no on-image icon). */
 const zoomTrigger =
@@ -82,10 +84,13 @@ function MobileCarousel({
   previewMenu,
   previewShape,
   nav = "thumbnails",
+  previewLabel,
   className,
 }: {
   media: GalleryMedia[]
   onOpen: (index: number) => void
+  /** "Previewing: Round ∙ 1.00 ct" on the first slide when the shape is picked in the buy form (scroll nav) */
+  previewLabel?: string
   /** Stone shape picker, bottom-left of the first slide */
   previewMenu?: ReactNode
   /** Changing the shape scrolls back to the first slide, where the preview shows */
@@ -109,7 +114,15 @@ function MobileCarousel({
   }, [previewShape])
   // Thumbnails: up to 5 items fit; beyond that the 5th slot becomes "+X More" and only the
   // thumbnailed photos swipe inline. Counter: every photo swipes inline, so nothing is hidden.
-  const shown = nav === "dots" || media.length <= MAX_THUMBS + 1 ? media : media.slice(0, MAX_THUMBS)
+  const shown = nav !== "thumbnails" || media.length <= MAX_THUMBS + 1 ? media : media.slice(0, MAX_THUMBS)
+  const thumbRow = useRef<HTMLUListElement>(null)
+  // Scroll nav: the active thumbnail stays in view as the slides swipe.
+  useEffect(() => {
+    if (nav !== "scroll") return
+    const row = thumbRow.current
+    const el = row?.children[index] as HTMLElement | undefined
+    if (row && el) row.scrollTo({ left: el.offsetLeft - (row.clientWidth - el.offsetWidth) / 2, behavior: "smooth" })
+  }, [index, nav])
   const hidden = media.length - shown.length
   const current = shown[Math.min(index, shown.length - 1)]
   return (
@@ -157,6 +170,7 @@ function MobileCarousel({
         {/* The shape preview only changes the first image, so the picker shows only there
             (Figma's "Try it on" slot, bottom-left). */}
         {previewMenu && nav !== "dots" && index === 0 && <div className="absolute bottom-2 left-2">{previewMenu}</div>}
+        {!previewMenu && previewLabel && index === 0 && <Badge className="absolute bottom-2 left-2">{previewLabel}</Badge>}
         {/* Counter variant: the picker fades with the swipe like the photo notes, and stops taking taps
             once it's mostly gone. */}
         {previewMenu && nav === "dots" && pos < 0.5 && (
@@ -178,6 +192,33 @@ function MobileCarousel({
           <GalleryCounter index={index} total={shown.length} src={current?.src} />
         )}
       </div>
+      {nav === "scroll" && (
+        <ul ref={thumbRow} className="flex gap-2 overflow-x-auto bg-background px-margin py-2 [scrollbar-width:none]" aria-label="Product media thumbnails">
+          {shown.map((item, i) => (
+            <li key={item.src} className="shrink-0">
+              <button
+                type="button"
+                aria-label={`Show ${item.alt}`}
+                aria-current={i === index}
+                onClick={() => goTo(i)}
+                className={cn(
+                  "relative block size-18 overflow-clip border bg-secondary",
+                  i === index ? "border-primary" : "border-transparent",
+                )}
+              >
+                <img src={item.src} alt="" className="size-full object-cover mix-blend-multiply" loading="lazy" />
+                {item.kind === "video" && (
+                  <span className="absolute inset-0 flex items-center justify-center bg-primary/20">
+                    <span className="flex size-8 items-center justify-center rounded-full bg-primary text-primary-foreground">
+                      <Play className="size-4" weight="fill" />
+                    </span>
+                  </span>
+                )}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
       {nav === "thumbnails" && (
       <ul className="flex gap-1.5 px-2 pb-2" aria-label="Product media thumbnails">
         {shown.map((item, i) => (
@@ -339,9 +380,10 @@ export function SettingGallery({ media, previewLabel, previewMenu, previewShape,
   const [hero, ...rest] = media
   const overlay = useOverlay()
   return (
-    <div className={className}>
+    // min-w-0: a grid item, so the scrolling thumbnail row can't widen its column.
+    <div className={cn("min-w-0", className)}>
     {/* Mobile (below lg): carousel + thumbnails, same as variant C (Figma 5492:71771), or with dots (mobileNav). */}
-    <MobileCarousel media={media} onOpen={overlay.openAt} previewMenu={previewMenu} previewShape={previewShape} nav={mobileNav} className="lg:hidden" />
+    <MobileCarousel media={media} onOpen={overlay.openAt} previewMenu={previewMenu} previewShape={previewShape} nav={mobileNav} previewLabel={previewLabel} className="lg:hidden" />
     <div className="hidden flex-col gap-2 px-2 pb-8 lg:flex">
       <div className="relative">
         <button type="button" onClick={() => overlay.openAt(0)} aria-label={`Enlarge: ${hero.alt}`} className={cn(zoomTrigger, "aspect-square")}>

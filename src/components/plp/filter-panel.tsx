@@ -12,7 +12,9 @@ import {
   type FulfilmentId,
   type ListingFilters,
 } from "@/data/plp"
+import { isFinalFlow, useFlow } from "@/flow/flow-context"
 import { cn } from "@/lib/utils"
+import { RoundCheck } from "./collection-hero"
 import { AppliedFilters, PriceRange, type Bounds } from "./filter-parts"
 import type { ListKey, ListingMode } from "./use-listing"
 
@@ -132,6 +134,9 @@ export function FilterPanel({
   defaultOpen = ["style", "metal", "shape", "price"],
 }: FilterPanelProps) {
   const [moreStyles, setMoreStyles] = useState(false)
+  // Finalised flows: Setting Style "Option E" (Figma 10248:39951), three columns with a round checkbox on each tile,
+  // and the price filter says it covers the setting only (Figma 10236:39819).
+  const final = isFinalFlow(useFlow()?.base) && mode === "dyo"
   const styles = moreStyles ? STYLES : STYLES.slice(0, 6)
   const ownPrice = mode === "dyo" ? "Setting Price" : "Price"
 
@@ -141,9 +146,27 @@ export function FilterPanel({
       <Accordion multiple defaultValue={defaultOpen}>
       {before}
       <Group value="style" title="Setting Style">
-        <ul className="grid grid-cols-2 gap-3">
+        <ul className={cn("grid gap-3", final ? "grid-cols-3 gap-2" : "grid-cols-2")}>
           {styles.map((s) => {
             const on = filters.style.includes(s.id)
+            if (final)
+              return (
+                <li key={s.id}>
+                  <button
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => onToggle("style", s.id)}
+                    className={cn(
+                      "relative flex w-full cursor-pointer flex-col items-center gap-1 border bg-background px-1 pt-2 pb-3",
+                      on ? "border-primary" : "border-border-subtle hover:border-border",
+                    )}
+                  >
+                    <RoundCheck checked={on} className="absolute top-1.5 right-1.5 size-4 [&_svg]:size-2.5" />
+                    <img src={s.image} alt="" className="aspect-square w-full object-contain mix-blend-multiply" />
+                    <span className={cn("type-label-xs text-muted-foreground", on && "font-semibold text-primary")}>{s.label}</span>
+                  </button>
+                </li>
+              )
             return (
               <li key={s.id}>
                 <button
@@ -238,7 +261,8 @@ export function FilterPanel({
         ))}
       </Group>
 
-      <Group value="price" title={ownPrice}>
+      <Group value="price" title={final ? "Price" : ownPrice}>
+        {final && <p className="-mt-2 pb-4 type-caption text-muted-foreground">Prices are for the setting only. Your center stone is added in the next step.</p>}
         <PriceRange bounds={bounds} min={filters.minPrice} max={filters.maxPrice} onChange={onPrice} />
       </Group>
       </Accordion>

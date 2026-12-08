@@ -94,7 +94,7 @@ interface RingBuild extends BuildState {
  * A and B are Test 4's variants; T3 is Test 3's own build, so a stone picked there never shows up in Test 4.
  * FLOW is the full DYO flow (/flow), kept apart from every unmoderated test.
  */
-type BuildKey = "A" | "B" | "T3" | "FLOW" | "FLOWA" | "STUDYA" | "STUDYB"
+type BuildKey = "A" | "B" | "T3" | "FLOW" | "FLOWA" | "STUDYA" | "STUDYB" | "DYO" | "FINALS" | "FINALA"
 
 /**
  * Starting state per build, following the Figma frames:
@@ -110,6 +110,11 @@ const INITIAL: Record<BuildKey, BuildState> = {
   /** The full-flow study's two flows (/study/a, /study/b): their own builds, set up by each task's entry link. */
   STUDYA: { ringSize: null, engraving: null, crownId: null, bandId: null, bandEngraving: null, stone: null, settingId: null, settingMetal: null, shape: null, start: null, settingChosen: null },
   STUDYB: { ringSize: null, engraving: null, crownId: null, bandId: null, bandEngraving: null, stone: null, settingId: null, settingMetal: null, shape: null, start: null, settingChosen: null },
+  /** The finalised DYO build (/dyo): its own build, apart from the tests and studies. */
+  DYO: { ringSize: null, engraving: null, crownId: null, bandId: null, bandEngraving: null, stone: null, settingId: null, settingMetal: null, shape: null, start: null, settingChosen: null },
+  /** The finalised flows (/final step-by-step, /final-accordion): a build each. */
+  FINALS: { ringSize: null, engraving: null, crownId: null, bandId: null, bandEngraving: null, stone: null, settingId: null, settingMetal: null, shape: null, start: null, settingChosen: null },
+  FINALA: { ringSize: null, engraving: null, crownId: null, bandId: null, bandEngraving: null, stone: null, settingId: null, settingMetal: null, shape: null, start: null, settingChosen: null },
 }
 
 const BUILD_KEYS = Object.keys(INITIAL) as BuildKey[]
@@ -137,6 +142,9 @@ function buildKeyFor(pathname: string, search: string): BuildKey {
   if (/^\/study\/a(\/|$)/.test(pathname)) return "STUDYA"
   if (/^\/study\/b(\/|$)/.test(pathname)) return "STUDYB"
   if (/^\/flow-accordion(\/|$)/.test(pathname)) return "FLOWA"
+  if (/^\/dyo(\/|$)/.test(pathname)) return "DYO"
+  if (/^\/final-accordion(\/|$)/.test(pathname)) return "FINALA"
+  if (/^\/final(\/|$)/.test(pathname)) return "FINALS"
   if (/^\/flow(\/|$)/.test(pathname)) return "FLOW"
   if (/^\/test-3/.test(pathname)) return "T3"
   const fromPath = pathname.match(/^\/test-4\/([ab])(?:\/|$)/i)?.[1]
@@ -180,7 +188,7 @@ export function RingBuildProvider({ children }: { children: ReactNode }) {
   const value = useMemo<RingBuild>(() => {
     const update = (patch: Partial<BuildState>) => setBuilds((b) => ({ ...b, [key]: { ...b[key], ...patch } }))
     const stone = state.stone ?? STONE
-    const isFlow = key === "FLOW" || key === "FLOWA" || key === "STUDYA" || key === "STUDYB"
+    const isFlow = key === "FLOW" || key === "FLOWA" || key === "STUDYA" || key === "STUDYB" || key === "DYO" || key === "FINALS" || key === "FINALA"
     const pickedCrown = CROWNS.find((c) => c.id === state.crownId) ?? null
     // Full flows: the crown is sized to the shopper's own stone.
     const crown = pickedCrown && isFlow ? { ...pickedCrown, holds: crownHolds(stone) } : pickedCrown

@@ -1,20 +1,26 @@
-import { forwardRef } from "react"
+import { forwardRef, useState } from "react"
 import { CaretRightIcon, PlayIcon } from "@phosphor-icons/react"
 import { useNotInTest } from "@/components/prototype/not-in-test"
 import { ProfileDiagram, TopDiagram } from "@/components/diamond/diamond-diagrams"
+import { Spin360 } from "@/components/diamond/spin-360"
 import { SectionHeading } from "@/components/shared/section-heading"
 import { Button } from "@/components/ui/button"
 import { diamondLab, diamondName, expertTake, fourCs, type Diamond } from "@/data/diamonds"
 import { cn } from "@/lib/utils"
 
 /** 2-column media grid (Figma 7375:134706): 360° video, top view, size guide, At the Source, diagrams. */
-export function DiamondGallery({ diamond }: { diamond: Diamond }) {
+export function DiamondGallery({ diamond, spin360 = false }: { diamond: Diamond; /** Finalised build: Play turns the stone in the tile, with drag/swipe-to-rotate instructions. */ spin360?: boolean }) {
   const notInTest = useNotInTest()
+  const [playing, setPlaying] = useState(false)
   const tile = "relative aspect-square overflow-clip bg-secondary"
   return (
     <div className="grid grid-cols-2 gap-2">
       <div className={tile}>
-        <img src="/images/diamonds/side-view.png" alt={`${diamond.carat.toFixed(2)} ct diamond, side view`} className="size-full object-cover" />
+        {playing && <Spin360 src={diamond.image} alt={`${diamond.carat.toFixed(2)} ct diamond`} onStop={() => setPlaying(false)} />}
+        {!playing && (
+          <>
+        {/* Fancy colors: the stone's own photo (the side-view still is a white diamond). */}
+        <img src={/^Fancy/.test(diamond.color) ? diamond.image : "/images/diamonds/side-view.png"} alt={`${diamond.carat.toFixed(2)} ct diamond, side view`} className="size-full object-cover" />
         {/* Figma badge text is 10px; closest type token is text-xxs (11px). */}
         <span className="absolute top-3 left-3 flex h-5 items-center bg-primary px-2 text-xxs leading-3 font-semibold tracking-[1px] text-primary-foreground uppercase">
           360° Video
@@ -22,11 +28,13 @@ export function DiamondGallery({ diamond }: { diamond: Diamond }) {
         <button
           type="button"
           aria-label="Play 360° video"
-          onClick={() => notInTest("The 360° video")}
+          onClick={() => (spin360 ? setPlaying(true) : notInTest("The 360° video"))}
           className="absolute top-1/2 left-1/2 flex size-14 -translate-1/2 cursor-pointer items-center justify-center rounded-full bg-primary text-primary-foreground"
         >
           <PlayIcon className="size-4" />
         </button>
+          </>
+        )}
       </div>
       <div className={tile}>
         <img src={diamond.image} alt={`${diamond.carat.toFixed(2)} ct diamond, top view`} className="size-full object-cover" />
@@ -112,18 +120,22 @@ export function FourCsReportCard({ diamond }: { diamond: Diamond }) {
 const DETAIL_ROWS = ["Diamond Details", "Grading Certificate", "Lifetime Diamond Upgrade"]
 
 /** “About this diamond” (Figma 7375:134967): copy + detail rows, stone image on the right. */
-export const AboutDiamondBlock = forwardRef<HTMLElement, { diamond: Diamond }>(function AboutDiamondBlock({ diamond }, ref) {
+export const AboutDiamondBlock = forwardRef<HTMLElement, { diamond: Diamond; /** Finalised build: the PDP's own description */ description?: string }>(function AboutDiamondBlock({ diamond, description }, ref) {
   const notInTest = useNotInTest()
   return (
     <section ref={ref} id="product-details" className="scroll-mt-4 bg-secondary px-page py-14">
       <div className="grid gap-8 lg:grid-cols-[762fr_542fr] lg:gap-2">
         <div className="flex flex-col gap-6 lg:pt-14 lg:pr-16">
           <SectionHeading eyebrow="About this diamond" title={diamondName(diamond)} />
+          {description ? (
+            <p className="max-w-2xl text-base text-primary">{description}</p>
+          ) : (
           <p className="max-w-2xl text-base text-primary">
             A {diamond.carat.toFixed(2)} carat round brilliant, graded {diamond.color} color and {diamond.clarity} clarity with {/^[AEIOU]/.test(diamond.cut) ? "an" : "a"}{" "}
             {diamond.cut} cut by the {diamondLab(diamond)}. Hand-selected by our buyers and sourced directly from our diamond partners, it comes
             with its grading certificate and our Lifetime Diamond Upgrade.
           </p>
+          )}
           <ul className="max-w-2xl">
             {DETAIL_ROWS.map((label, i) => (
               <li key={label} className={i < DETAIL_ROWS.length - 1 ? "border-b border-border-subtle" : undefined}>

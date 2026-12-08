@@ -2,7 +2,7 @@ import { Fragment, useState } from "react"
 import { useNavigate } from "react-router"
 import { CaretDownIcon, CheckIcon } from "@phosphor-icons/react"
 import { useNotInTest } from "@/components/prototype/not-in-test"
-import { useFlow } from "@/flow/flow-context"
+import { isFinalBase, useFlow } from "@/flow/flow-context"
 import { FLOW_ROUTES } from "@/flow/flow-paths"
 import { formatPrice } from "@/lib/format"
 import { cn, PAGE_MAX } from "@/lib/utils"
@@ -126,7 +126,10 @@ export function DyoStepper({
   // Full-flow study (Flows A and B): the desktop bar as Figma "Hero Fix" (8265:100777) on every page: no "Design
   // Your Ring" title, the steps as full-width columns split by full-height dividers, small outlined numbers,
   // "Your Setting".
-  const columns = !!flow?.study
+  // The finalised build (/dyo) uses the latest stepper (Figma "Stepper / Flow", 10088:266459): the same desktop bar,
+  // and on mobile the same steps in the open accordion (round outlined numbers, "Setting: $2,225 Remove").
+  const latest = isFinalBase(flow?.base)
+  const columns = !!flow?.study || latest
   const aligned = columns && alignToHero
   const [open, setOpen] = useState(false)
   // Full flow turned stone-first (the setting removed with a stone picked): pages still say which step they
@@ -289,7 +292,59 @@ export function DyoStepper({
             className="absolute inset-x-0 top-full h-svh bg-black/40 animate-in fade-in"
           />
         )}
-        {open && (
+        {open && latest && flow && (
+          <ol className="absolute inset-x-0 top-full border-b border-border-subtle bg-background px-margin shadow-lg animate-in fade-in slide-in-from-top-1">
+            {numbered.map(({ kind, n }, i) => {
+              const state = stateOf(n)
+              const choice = showsChoice(n) && kind !== "finishing"
+              return (
+                <li
+                  key={n}
+                  className={cn("flex items-center gap-3 py-2.5", i < numbered.length - 1 && "border-b border-border-light")}
+                  aria-current={state === "current" ? "step" : undefined}
+                >
+                  <StepMarker n={n} state={state} shape="circle" outline />
+                  {choice ? (
+                    <div className="flex min-w-0 flex-col gap-1">
+                      <div className="flex items-center gap-3 type-label-xs text-primary">
+                        <span className="flex gap-2">
+                          <span>{STEP_LABEL[kind]}:</span>
+                          <span>{formatPrice(chosen[kind].price)}</span>
+                        </span>
+                        <button
+                          type="button"
+                          className="cursor-pointer type-label-xs underline"
+                          onClick={() => {
+                            setOpen(false)
+                            flow.removeStep(kind as "setting" | "stone")
+                          }}
+                        >
+                          Remove
+                        </button>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setOpen(false)
+                          flow.goToStep(kind as "setting" | "stone", "view")
+                        }}
+                        className="cursor-pointer truncate text-left type-caption font-medium text-primary underline underline-offset-2"
+                      >
+                        {chosen[kind].detail}
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="flex min-w-0 flex-col gap-0.75">
+                      <span className="truncate type-label-xs text-primary">{kind === "setting" ? "Your Setting" : STEP_LABEL[kind]}</span>
+                      <span className="truncate type-caption text-muted-foreground">{STEP_DESCRIPTION[kind]}</span>
+                    </div>
+                  )}
+                </li>
+              )
+            })}
+          </ol>
+        )}
+        {open && !latest && (
           <ol className="absolute inset-x-0 top-full border-b border-border-subtle bg-background px-margin shadow-lg animate-in fade-in slide-in-from-top-1">
             {numbered.map(({ kind, n }) =>
               kind === "finishing"

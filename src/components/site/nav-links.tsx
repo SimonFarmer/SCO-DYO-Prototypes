@@ -1,5 +1,5 @@
 import type { ReactNode } from "react"
-import { useFlow, useSiteNavigate } from "@/flow/flow-context"
+import { isFinalBase, useFlow, useSiteNavigate } from "@/flow/flow-context"
 import { useNotInTest } from "@/components/prototype/not-in-test"
 import { NAV_PROMO, RTS_PATH, type NavGroup, type NavLink } from "@/data/plp"
 import { cn } from "@/lib/utils"
@@ -13,7 +13,7 @@ export function useOpenNavLink(onNavigate?: () => void) {
   const siteNavigate = useSiteNavigate()
   const flow = useFlow()
   return (link: NavLink) => {
-    if (!link.to) {
+    if (!link.to || (link.dyoOnly && !isFinalBase(flow?.base))) {
       notInTest(link.label)
       return
     }

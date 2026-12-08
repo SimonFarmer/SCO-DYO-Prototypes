@@ -26,6 +26,7 @@ import { cn } from "@/lib/utils"
 import { useNotInTest } from "@/components/prototype/not-in-test"
 import { useStepNumber } from "@/flow/flow-context"
 import { useFlowDelivery } from "@/flow/delivery"
+import { RatingLine } from "./reviews-block"
 
 interface SettingBuyFormProps {
   setting: Setting
@@ -43,6 +44,11 @@ interface SettingBuyFormProps {
   beforeDelivery?: ReactNode
   /** Main CTA row — the mobile bottom bar swaps to the CTA once this scrolls out of view. */
   ctaRef?: Ref<HTMLDivElement>
+  /**
+   * Finalised flows (Figma "DYO Setting PDP — Flow A", 10260:118161): the rating under the details link, the metal
+   * named beside "Select your Metal", and Select this Setting full width (no ⋮ menu).
+   */
+  final?: boolean
 }
 
 /**
@@ -55,6 +61,7 @@ export function MetalSelector({
   value,
   onChange,
   compact = false,
+  nameAside = false,
 }: {
   options: { metal: MetalId; price: number }[]
   value: MetalId
@@ -64,6 +71,8 @@ export function MetalSelector({
    * "Learn about Metals" box under the swatches. Off by default (Test 1's buy form).
    */
   compact?: boolean
+  /** Finalised flows: the metal named beside the H4 title (not under the swatches); Learn about Metals stays. */
+  nameAside?: boolean
 }) {
   const notInTest = useNotInTest()
   const [hovered, setHovered] = useState<MetalId | null>(null)
@@ -73,6 +82,14 @@ export function MetalSelector({
       {compact ? (
         <div className="flex items-baseline justify-between gap-4 text-primary">
           <h2 className="type-h5">Select your Metal</h2>
+          <p aria-live="polite" className="text-right text-xs leading-4 font-semibold whitespace-nowrap">
+            {METALS[hoveredOption?.metal ?? value].label}
+            {hoveredOption && <span className="ml-2 font-medium">{formatPrice(hoveredOption.price)}</span>}
+          </p>
+        </div>
+      ) : nameAside ? (
+        <div className="flex items-baseline justify-between gap-4 text-primary">
+          <h2 className="type-h4 font-medium">Select your Metal</h2>
           <p aria-live="polite" className="text-right text-xs leading-4 font-semibold whitespace-nowrap">
             {METALS[hoveredOption?.metal ?? value].label}
             {hoveredOption && <span className="ml-2 font-medium">{formatPrice(hoveredOption.price)}</span>}
@@ -105,10 +122,10 @@ export function MetalSelector({
       </div>
       {!compact && (
         <>
-      <p className="flex items-center gap-2 text-sm leading-none">
+      {!nameAside && <p className="flex items-center gap-2 text-sm leading-none">
         <span className="font-semibold text-muted-foreground">{METALS[hoveredOption?.metal ?? value].label}</span>
         {hoveredOption && <span className="font-medium text-primary">{formatPrice(hoveredOption.price)}</span>}
-      </p>
+      </p>}
       <div className="flex flex-col gap-2 bg-bg-input-50 p-3">
         <Button variant="link" className="h-auto gap-0.5 px-0 w-fit" onClick={() => notInTest("Metal education")}>
           Learn about Metals
@@ -141,7 +158,7 @@ export function PriceExplained({ name, price }: { name: string; price: number })
   )
 }
 
-function BuyActions({ onSelect, ctaRef }: { onSelect?: () => void; ctaRef?: Ref<HTMLDivElement> }) {
+function BuyActions({ onSelect, ctaRef, noMenu = false }: { onSelect?: () => void; ctaRef?: Ref<HTMLDivElement>; noMenu?: boolean }) {
   const notInTest = useNotInTest()
   return (
     <div className="flex flex-col items-center gap-4">
@@ -150,7 +167,7 @@ function BuyActions({ onSelect, ctaRef }: { onSelect?: () => void; ctaRef?: Ref<
           <Button className="flex-1" onClick={onSelect ?? (() => notInTest("Selecting the setting"))}>
             Select this Setting
           </Button>
-          <DropdownMenu>
+          {!noMenu && <DropdownMenu>
             <DropdownMenuTrigger render={<Button variant="outline" size="icon" aria-label="More options" />}>
               <EllipsisVertical />
             </DropdownMenuTrigger>
@@ -160,7 +177,7 @@ function BuyActions({ onSelect, ctaRef }: { onSelect?: () => void; ctaRef?: Ref<
                 Add Setting Only to Bag
               </DropdownMenuItem>
             </DropdownMenuContent>
-          </DropdownMenu>
+          </DropdownMenu>}
         </div>
         <div className="flex gap-2">
           <Button variant="outline" className="px-6 flex-1" onClick={() => notInTest("Saving")}>
@@ -265,6 +282,7 @@ export function SettingBuyForm({
   afterActions,
   beforeDelivery,
   ctaRef,
+  final = false,
 }: SettingBuyFormProps) {
   // Step 2 once the full flow turns stone-first; always step 1 in the tests.
   const settingStep = useStepNumber("setting")
@@ -305,6 +323,7 @@ export function SettingBuyForm({
               <Button variant="link" className="h-auto gap-0.5 px-0 w-fit py-2" onClick={onViewDetails}>
                 View full product details
               </Button>
+              {final && <RatingLine />}
             </div>
           ) : (
             <Button variant="link" className="h-auto gap-0.5 px-0 w-fit py-2" onClick={onViewDetails}>
@@ -313,7 +332,7 @@ export function SettingBuyForm({
           )}
         </div>
         <Separator className="my-3 bg-muted" />
-        <MetalSelector options={setting.variants.map((v) => ({ metal: v.metal, price: v.price }))} value={metal} onChange={changeMetal} />
+        <MetalSelector options={setting.variants.map((v) => ({ metal: v.metal, price: v.price }))} value={metal} onChange={changeMetal} nameAside={final} />
         <Separator className="my-3 bg-muted" />
         {afterMetal && (
           <>
@@ -323,7 +342,7 @@ export function SettingBuyForm({
         )}
       </div>
       {/* Financing is hidden until the ring is complete (fixes sheet, Settings PDP #12). */}
-      <BuyActions onSelect={onSelect} ctaRef={ctaRef} />
+      <BuyActions onSelect={onSelect} ctaRef={ctaRef} noMenu={final} />
       {afterActions}
       <DyoAssurances />
       {beforeDelivery}
