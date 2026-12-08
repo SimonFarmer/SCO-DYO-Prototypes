@@ -12,12 +12,14 @@ import { stoneImage, stoneSpecs, stoneTitle, type StonePick } from "@/data/stone
 import { isFinalFlow, useFlow } from "@/flow/flow-context"
 import { SpecStrip, pickHeadline } from "@/flow/stone/recommendations-page"
 import { formatPrice } from "@/lib/format"
+import { cn } from "@/lib/utils"
 
 /*
- * Full-flow study · part 3's Quickviews (Figma SCO Drop 3b – Customizer):
- *   PickQuickview     "From Recommendations" (8287:14562): a recommended pick's View details, with copy on why it was
- *                     picked (8279:100436 biggest stone, 8279:100437 best balance, 8279:100447 top grades)
- *   CatalogQuickview  the Diamond PLP's tile (8287:14466): the stone, its price and 4Cs, Select and View Full Details
+ * Full-flow study · Quickviews (Figma SCO Drop 3b – Customizer):
+ *   PickQuickview     parts 2 and 3, "From Recommendations" (8224:48249, 8287:14562): a recommended pick's View
+ *                     details, with copy on why it was picked (8312:58759: 8279:100436 biggest stone,
+ *                     8279:100437 best balance, 8279:100447 top grades)
+ *   CatalogQuickview  part 3, the Diamond PLP's tile (8287:14466): the stone, its price and 4Cs, Select and View Full Details
  * Desktop frames only: on phones each stacks the photo over the details, as the Test 3 Quickview does.
  */
 
@@ -91,6 +93,13 @@ function TextLink({ children, onClick }: { children: ReactNode; onClick: () => v
 }
 
 /** A recommended pick's View details (Figma "From Recommendations", 8287:14562): photo left, why it was picked right. */
+/**
+ * The study Quickviews' desktop size: grows with the screen from 920×460 up to 1100px wide (68.75rem), capped by the
+ * viewport height, always twice as wide as tall so the photo half stays square and the details have room not to scroll.
+ */
+const QUICKVIEW_SIZE =
+  "md:h-[max(28.75rem,calc(var(--qv-w)/2))] md:w-(--qv-w) md:max-w-none md:grid-cols-2 md:[--qv-w:min(100vw_-_2rem,max(57.5rem,min(68.75rem,(100svh_-_4rem)*2)))]"
+
 export function PickQuickview({
   pick: current,
   nearSize,
@@ -119,7 +128,7 @@ export function PickQuickview({
     <Dialog open={current !== null} onOpenChange={(o) => !o && onClose()}>
       <DialogContent
         showCloseButton={false}
-        className="flex max-h-[calc(100svh-2rem)] flex-col gap-0 overflow-hidden rounded-none bg-background p-0 ring-0 shadow-xl md:grid md:h-115 md:max-w-230 md:grid-cols-2"
+        className={cn("flex max-h-[calc(100svh-2rem)] flex-col gap-0 overflow-hidden rounded-none bg-background p-0 ring-0 shadow-xl md:grid", QUICKVIEW_SIZE)}
       >
         {pick && (
           <>
@@ -204,7 +213,11 @@ export function CatalogQuickview({
     <Dialog open={current !== null} onOpenChange={(o) => !o && onClose()}>
       <DialogContent
         showCloseButton={false}
-        className="max-h-[calc(100svh-2rem)] grid-cols-1 gap-5 overflow-y-auto rounded-none bg-background p-5 pt-12 ring-0 shadow-xl md:max-w-230 md:grid-cols-2 md:gap-8 md:p-8"
+        // Desktop: the recommendations Quickview's shape, the photo full bleed in its square half.
+        className={cn(
+          "max-h-[calc(100svh-2rem)] grid-cols-1 gap-5 overflow-y-auto rounded-none bg-background p-5 pt-12 ring-0 shadow-xl md:gap-0 md:overflow-hidden md:p-0",
+          QUICKVIEW_SIZE,
+        )}
       >
         {diamond && (
           <>
@@ -212,7 +225,7 @@ export function CatalogQuickview({
             <DialogPrimitive.Close render={<Button variant="ghost" size="icon" aria-label="Close" className="absolute top-2 right-2 md:hidden" />}>
               <XIcon />
             </DialogPrimitive.Close>
-            <div className="relative aspect-square overflow-clip md:aspect-auto md:h-100">
+            <div className="relative aspect-square overflow-clip md:aspect-auto md:h-full">
               <img src={diamond.image} alt={`${name}, 360° view`} className="size-full object-cover" />
               {diamond.topSeller && (
                 <span className="absolute top-3 left-3 flex h-5 items-center bg-primary px-2 text-xxs leading-3 font-semibold tracking-[1px] text-primary-foreground uppercase">
@@ -232,7 +245,7 @@ export function CatalogQuickview({
               </button>
             </div>
 
-            <div className="flex min-w-0 flex-col gap-4">
+            <div className="flex min-w-0 flex-col gap-4 md:min-h-0 md:overflow-y-auto md:p-8">
               <div className="flex items-start gap-4">
                 <DialogPrimitive.Title className="flex-1 type-h4 font-medium text-primary">{name}</DialogPrimitive.Title>
                 <DialogPrimitive.Close render={<Button variant="ghost" size="icon" aria-label="Close" className="max-md:hidden" />}>

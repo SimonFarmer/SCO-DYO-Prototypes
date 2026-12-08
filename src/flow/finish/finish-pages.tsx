@@ -14,14 +14,14 @@ import {
 } from "@/components/dyo/finishing-sections"
 import { PageColumns } from "@/components/dyo/page-columns"
 import { PriceBreakdown } from "@/components/dyo/price-breakdown"
-import { ProductGallery } from "@/components/dyo/product-gallery"
+import { FlowProductGallery } from "@/flow/flow-product-gallery"
 import { RingSummary } from "@/components/dyo/ring-summary"
 import { useNotInTest } from "@/components/prototype/not-in-test"
 import { Breadcrumb, type Crumb } from "@/components/site/breadcrumb"
 import { MobileBottomNav } from "@/components/site/mobile-bottom-nav"
 import { SiteHeader } from "@/components/site/site-header"
 import { Button } from "@/components/ui/button"
-import { CLASSIC_CROWN, type GalleryImage } from "@/data/dyo"
+import { FLOW_CLASSIC_CROWN, type GalleryImage } from "@/data/dyo"
 import { isFinalFlow, useFlow } from "@/flow/flow-context"
 import { FLOW_CRUMBS, FLOW_ROUTES } from "@/flow/flow-paths"
 import { useStudyAddToBag } from "@/flow/study/study"
@@ -89,6 +89,8 @@ function FlowFinishingTouches() {
   const { open, sheets } = useFinishingOverlays(OVERLAYS.includes(requested) ? requested : null)
   const { ringSize, crown } = useRingBuild()
   const { finishing } = useFlowRingGallery()
+  // Study part 4: the preselected classic crown stays out of the gallery; only an added upgrade shows.
+  const study = useFlow()?.study != null
   const [triedProceed, setTriedProceed] = useState(false)
   const sizeError = triedProceed && !ringSize ? "Select a ring size to continue." : undefined
 
@@ -105,12 +107,12 @@ function FlowFinishingTouches() {
       hero,
       ...(crown ? [{ src: crown.image, alt: crown.name, fit: "contain" as const }] : []),
       ...rest,
-      ...(crown
+      ...(crown || study
         ? []
         : [
             {
-              src: CLASSIC_CROWN.image,
-              alt: CLASSIC_CROWN.name,
+              src: FLOW_CLASSIC_CROWN.image,
+              alt: FLOW_CLASSIC_CROWN.name,
               fit: "contain" as const,
               badgePosition: "bottom" as const,
               badge: (
@@ -124,7 +126,7 @@ function FlowFinishingTouches() {
             },
           ]),
     ]
-  }, [finishing, crown, open])
+  }, [finishing, crown, open, study])
 
   const proceed = () => {
     if (!ringSize) {
@@ -138,7 +140,7 @@ function FlowFinishingTouches() {
 
   return (
     <FlowStep3Frame mobileLabel="Personalize" crumbs={FLOW_CRUMBS.finish}>
-      <PageColumns gallery={<ProductGallery images={gallery} />}>
+      <PageColumns gallery={<FlowProductGallery images={gallery} />}>
         <StepIntro eyebrow="Step 3 of 3 · Finishing Touches" title="Complete your ring" subtitle="Add the final details to make your ring yours." />
         <SectionDivider />
         <PersonalizeSection onOpen={open} />
@@ -177,7 +179,7 @@ function FlowRingReviewA() {
   const { review } = useFlowRingGallery()
   return (
     <FlowStep3Frame mobileLabel="Review" crumbs={FLOW_CRUMBS.review}>
-      <PageColumns gallery={<ProductGallery images={review} />}>
+      <PageColumns gallery={<FlowProductGallery images={review} />}>
         <StepIntro eyebrow="Step 3 of 3 · Finishing Touches" title="Review Your Ring" subtitle="Add the final details to make your ring yours." />
         <SectionDivider />
         <RingSizeSection onOpen={open} />
@@ -213,7 +215,7 @@ export function FlowRingReviewB() {
 
   return (
     <FlowStep3Frame mobileLabel="Review" crumbs={FLOW_CRUMBS.review}>
-      <PageColumns gallery={<ProductGallery images={review} />}>
+      <PageColumns gallery={<FlowProductGallery images={review} />}>
         <StepIntro eyebrow="Step 3 of 3 · Finishing Touches" title="Review Your Ring" onBack={() => go(FLOW_ROUTES.finish)} />
         <SectionDivider />
         <section aria-label="Ring summary">

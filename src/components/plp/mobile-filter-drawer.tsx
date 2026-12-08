@@ -3,6 +3,7 @@ import { XIcon } from "@phosphor-icons/react"
 import { AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion"
 import { Button } from "@/components/ui/button"
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet"
+import { cn } from "@/lib/utils"
 import { SORTS, toggleFilter, type ListingFilters } from "@/data/plp"
 import { FilterPanel, RadioList } from "./filter-panel"
 import type { Listing } from "./use-listing"
@@ -13,7 +14,21 @@ import type { Listing } from "./use-listing"
  * Choices are pending until View (the count is live), so a shopper on a Level 3 page only moves
  * to Level 2 once they apply.
  */
-export function MobileFilterDrawer({ listing, open, onClose }: { listing: Listing; open: boolean; onClose: () => void }) {
+export function MobileFilterDrawer({
+  listing,
+  open,
+  onClose,
+  moveMotion = false,
+}: {
+  listing: Listing
+  open: boolean
+  onClose: () => void
+  /**
+   * The "Move" motion (navigation, drawers, panels entering from an edge): the whole panel translates in from the right
+   * edge, no fade, 380ms on cubic-bezier(0.2, 0, 0.2, 1). Reduced motion: no transition. Off: the sheet's default.
+   */
+  moveMotion?: boolean
+}) {
   const [pending, setPending] = useState<ListingFilters>(listing.filters)
   const [sort, setSort] = useState(listing.sort)
   const [wasOpen, setWasOpen] = useState(open)
@@ -36,7 +51,15 @@ export function MobileFilterDrawer({ listing, open, onClose }: { listing: Listin
 
   return (
     <Sheet open={open} onOpenChange={(o) => !o && onClose()}>
-      <SheetContent side="right" showCloseButton={false} className="w-full max-w-none! border-l-0 lg:hidden">
+      <SheetContent
+        side="right"
+        showCloseButton={false}
+        className={cn(
+          "w-full max-w-none! border-l-0 lg:hidden",
+          moveMotion &&
+            "duration-380 ease-[cubic-bezier(0.2,0,0.2,1)] data-ending-style:opacity-100 data-starting-style:opacity-100 data-[side=right]:data-ending-style:translate-x-full data-[side=right]:data-starting-style:translate-x-full motion-reduce:transition-none",
+        )}
+      >
         <div className="flex shrink-0 items-center justify-between px-margin pt-8 pb-6">
           <SheetTitle className="type-h3 font-normal text-primary">Filters</SheetTitle>
           <button type="button" onClick={onClose} aria-label="Close" className="flex size-8 cursor-pointer items-center justify-center text-primary">

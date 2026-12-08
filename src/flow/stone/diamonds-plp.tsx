@@ -10,6 +10,7 @@ import {
   DIAMOND_COLOR_BANDS,
   DIAMOND_EXPLORE_WITH_PRESETS,
   NATURAL_GLP,
+  FULL_STONE_TYPE_OPTIONS,
   STONE_TYPE_OPTIONS,
   type AppliedChip,
   type GlpCatalog,
@@ -268,7 +269,10 @@ export function FlowDiamondsPlp() {
     setState((s) => ({ ...s, page: 1, filters: { ...none, shapes: s.filters.shapes } }))
   }
   // Full-flow study: the diamond filters' Learn More links open the 4Cs drawers.
-  const catalog = { ...catalogFor(type, back, switchType), education: !!flow?.study && type !== "gemstone", inertFilters: !!flow?.study && type !== "gemstone", hideInStore: true }
+  const base = catalogFor(type, back, switchType)
+  // The flows spell the type toggle out: Natural Diamonds, Lab Grown Diamonds, Colorful Gemstones.
+  base.hero = { ...base.hero, type: { ...base.hero.type, options: FULL_STONE_TYPE_OPTIONS } }
+  const catalog = { ...base, education: !!flow?.study && type !== "gemstone", inertFilters: !!flow?.study && type !== "gemstone", hideInStore: true }
 
   const stones = useMemo(() => matching(state.filters, type).sort(SORTERS[state.sort]), [state.filters, state.sort, type])
   const byId = useMemo(() => new Map(stones.map((s) => [s.id, s])), [stones])

@@ -1,6 +1,7 @@
 import { useState } from "react"
 import { Input } from "@/components/ui/input"
 import { ENGRAVING } from "@/data/dyo"
+import { useFlow } from "@/flow/flow-context"
 import { formatPrice } from "@/lib/format"
 import { cn } from "@/lib/utils"
 import { useRingBuild } from "@/state/ring-build"
@@ -20,6 +21,8 @@ export function EngravingSheet({
   target?: "ring" | "band"
 }) {
   const build = useRingBuild()
+  // The full DYO flows drop the final-sale callout: engraved rings can be buffed and returned.
+  const finalSale = useFlow() == null
   const engraving = target === "band" ? build.bandEngraving : build.engraving
   const setEngraving = target === "band" ? build.setBandEngraving : build.setEngraving
   const [text, setText] = useState(engraving?.text ?? "")
@@ -106,13 +109,15 @@ export function EngravingSheet({
           </div>
         </div>
 
-        <div className="flex flex-col gap-1 bg-bg-input-50 p-3">
-          <p className="type-caption font-semibold text-primary">Final Sale - Not Eligible for Return</p>
-          <p className="type-caption text-muted-foreground">
-            Because these pieces are customized specifically for you, we’re unable to accept them back once the
-            engraving has been completed.
-          </p>
-        </div>
+        {finalSale && (
+          <div className="flex flex-col gap-1 bg-bg-input-50 p-3">
+            <p className="type-caption font-semibold text-primary">Final Sale - Not Eligible for Return</p>
+            <p className="type-caption text-muted-foreground">
+              Because these pieces are customized specifically for you, we’re unable to accept them back once the
+              engraving has been completed.
+            </p>
+          </div>
+        )}
 
         {engraving && (
           <button

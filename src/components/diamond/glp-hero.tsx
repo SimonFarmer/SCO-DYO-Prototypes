@@ -387,8 +387,10 @@ function ExploreDrawer({ listing, open, onClose }: { listing: DiamondListing; op
 function StoneTypeToggle() {
   const notInTest = useNotInTest()
   const { value, options, onChange } = useGlpCatalog().hero.type
+  // Long labels (the study's full type names) size to their text on desktop instead of the fixed 116px.
+  const long = options.some((t) => t.label.length > 12)
   return (
-    <div className="flex w-full lg:w-fit" role="group" aria-label="Stone type">
+    <div className={cn("flex w-full", !long && "lg:w-fit")} role="group" aria-label="Stone type">
       {options.map((t, i) => {
         const active = t.id === value
         return (
@@ -398,7 +400,8 @@ function StoneTypeToggle() {
             aria-pressed={active}
             onClick={() => !active && (onChange ? onChange(t.id) : notInTest(`${t.label} stones`))}
             className={cn(
-              "flex h-11 flex-1 cursor-pointer items-center justify-center bg-background px-2 type-label-xs text-primary lg:w-29 lg:flex-none",
+              "flex min-w-0 flex-1 cursor-pointer items-center justify-center bg-background px-2 type-label-xs text-primary",
+              long ? "min-h-11 py-1.5 text-center" : "h-11 lg:w-29 lg:flex-none",
               active ? "border-2 border-primary" : cn("border border-border-subtle hover:border-border", i > 0 && "border-l-0"),
             )}
           >

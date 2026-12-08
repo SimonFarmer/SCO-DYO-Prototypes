@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type ReactNode } from "react"
+import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react"
 import { Navigate, useLocation, useNavigate } from "react-router"
 import { ChatCircleIcon, EnvelopeSimpleIcon, HeartStraightIcon } from "@phosphor-icons/react"
 import { Assurances, DeliveryOptions as DyoDeliveryOptions } from "@/components/dyo/buy-actions"
@@ -8,11 +8,10 @@ import {
   WeddingBandSection,
   useFinishingOverlays,
 } from "@/components/dyo/finishing-sections"
-import { ProductGallery } from "@/components/dyo/product-gallery"
+import { FlowProductGallery } from "@/flow/flow-product-gallery"
 import { RingSummary } from "@/components/dyo/ring-summary"
 import { DyoAssurances, MetalSelector } from "@/components/pdp/setting-buy-form"
 import { SettingGallery } from "@/components/pdp/setting-gallery"
-import { PdpStickyBar } from "@/components/pdp/pdp-sticky-bar"
 import { StonePreviewMenu } from "@/components/pdp/stone-preview-menu"
 import { useNotInTest } from "@/components/prototype/not-in-test"
 import { Breadcrumb } from "@/components/site/breadcrumb"
@@ -21,16 +20,17 @@ import { SiteFooter } from "@/components/site/site-footer"
 import { SiteHeader } from "@/components/site/site-header"
 import { ShapeSelector, StoneTypeToggle } from "@/components/stones/preference-parts"
 import { Button } from "@/components/ui/button"
-import { CLASSIC_CROWN, ENGRAVING, type GalleryImage } from "@/data/dyo"
+import { FLOW_CLASSIC_CROWN, ENGRAVING, type GalleryImage } from "@/data/dyo"
 import { SHAPES } from "@/data/plp"
 import { flowMetalFor, flowSettingFor } from "@/data/flow-settings"
-import { METALS, galleryFor } from "@/data/products"
+import { galleryFor } from "@/data/products"
 import { formatSize, shapesFor, stoneShape, stoneTitle, stoneType, toQuickviewDiamond, type StonePick } from "@/data/stones"
 import { isFinalFlow, useFlow } from "@/flow/flow-context"
+import { MobileGalleryBar } from "@/flow/mobile-gallery-bar"
 import { FLOW_CRUMBS, FLOW_ROUTES } from "@/flow/flow-paths"
 import { useFlowRingGallery } from "@/flow/ring-images"
 import { FlowStoneGallery } from "@/flow/stone/flow-stone-gallery"
-import { BudgetSection, SizeSection, settingUnavailable, stoneName } from "@/flow/stone/preferences-page"
+import { BudgetSection, overBudget, SizeSection, settingUnavailable, stoneName } from "@/flow/stone/preferences-page"
 import { Basis, picksHeading } from "@/flow/stone/recommendations-page"
 import { firstStoneQuery, flowStonePath, effectiveShape, useFlowStonePrefs } from "@/flow/stone/simulator"
 import { useFlowSelectDiamond } from "@/flow/stone/use-flow-stone"
@@ -58,37 +58,54 @@ function AccordionFrame({
   gallery,
   panel,
   galleryFull = true,
-  stickyBar,
+  stickyGallery = false,
 }: {
   gallery: ReactNode
   panel: ReactNode
   galleryFull?: boolean
   /**
-   * Finalised accordion, phones (Figma "Mobile – Sticky Preview Bar", 10263:510631 / 10299:41252): once the gallery has
-   * scrolled away, a bar under the header with the ring, the setting, its metal and what's previewed; no price.
+   * DYO Prototypes Refined (Figma 10207:188212), phones: the (compact) gallery sticks just under the header while the
+   * panel scrolls, with the Figma shadow once it is stuck. The stack is a flex column so the gallery can stay stuck
+   * the whole length of the panel (a grid row would hold it to its own height), and the header scrolls away rather
+   * than coming back on scroll up. Desktop is unchanged.
    */
-  stickyBar?: { image: string; title: string; specs: string[] }
+  stickyGallery?: boolean
 }) {
   const flow = useFlow()
   const { settingId } = useRingBuild()
   const panelRef = useRef<HTMLDivElement>(null)
   const panelHeight = useElementHeight(panelRef)
-  const asideRef = useRef<HTMLElement>(null)
-  const neverDesktop = useRef<HTMLElement>(null)
+  const galleryRef = useRef<HTMLDivElement>(null)
+  const stuck = useStuck(galleryRef, stickyGallery)
+  const sentinelRef = useRef<HTMLDivElement>(null)
+  useCollapsingStage(sentinelRef, galleryRef, stickyGallery)
   // No jump to the top here: the panel scrolls the page to the current step (BuildPanel).
   return (
     <div className="min-h-svh bg-background">
-      <SiteHeader contained navigation />
+      <SiteHeader contained navigation staticOnPhones={stickyGallery} />
       <main className={PAGE_MAX}>
         {flow?.config.crumbs && (
           <div className={COLUMNS}>
             <Breadcrumb items={FLOW_CRUMBS.setting(settingId)} className="mx-2 bg-secondary" />
           </div>
         )}
-        <div className={COLUMNS}>
+        <div className={cn(COLUMNS, stickyGallery && "max-lg:flex max-lg:flex-col")}>
           {/* A single preview image stays in view while the panel scrolls; long galleries scroll beside a sticky panel. */}
-          <div className={cn("min-w-0", !galleryFull && "transition-[top] duration-300 ease-out lg:sticky lg:top-(--header-offset) lg:self-start lg:pb-8")}>{gallery}</div>
-          <aside ref={asideRef} className="px-margin pt-8 pb-12 lg:px-14 lg:pt-5">
+          {/* Phones: marks where the gallery would sit unstuck, to measure how far it has scrolled under the header. */}
+          {stickyGallery && <div ref={sentinelRef} aria-hidden className="lg:hidden" />}
+          <div
+            ref={galleryRef}
+            className={cn(
+              "min-w-0",
+              !galleryFull && "transition-[top] duration-300 ease-out lg:sticky lg:top-(--header-offset) lg:self-start lg:pb-8",
+              stickyGallery &&
+                "max-lg:sticky max-lg:top-(--header-offset) max-lg:z-20 max-lg:mb-[var(--stage-shrink,0px)] max-lg:transition-[top,box-shadow]",
+              stickyGallery && stuck && "max-lg:shadow-md",
+            )}
+          >
+            {gallery}
+          </div>
+          <aside className="px-margin pt-8 pb-12 lg:px-14 lg:pt-5">
             {/* As the setting PDP's long-scroll buy form: when the panel is taller than the screen it scrolls with the
                 page until its bottom is in view, then sticks there while the gallery carries on scrolling. */}
             <div
@@ -107,21 +124,68 @@ function AccordionFrame({
       </main>
       <SiteFooter contained />
       <MobileBottomNav />
-      {stickyBar && isFinalFlow(flow?.base) && (
-        <div className="lg:hidden">
-          <PdpStickyBar
-            image={stickyBar.image}
-            imageAlt={stickyBar.title}
-            title={stickyBar.title}
-            specs={stickyBar.specs}
-            price=""
-            showFrom={neverDesktop}
-            mobileFrom={asideRef}
-          />
-        </div>
-      )}
     </div>
   )
+}
+
+/**
+ * Phones, sticky gallery: the stage starts as the full square and gets shorter as the page scrolls, down to the compact
+ * 200px (Figma 10207:188212). Sets on the gallery element `--stage-h` (the stage height), `--stage-shrink` (height
+ * lost, given back as bottom margin so the content below scrolls without a jump) and `--stage-p` (0 full → 1 compact,
+ * for the zoom). Written straight to the element on scroll, without re-rendering. The classes that read them are
+ * phone-only, so desktop ignores them.
+ */
+function useCollapsingStage(sentinel: RefObject<HTMLElement | null>, gallery: RefObject<HTMLElement | null>, enabled: boolean) {
+  useEffect(() => {
+    if (!enabled) return
+    const root = document.documentElement
+    const update = () => {
+      const marker = sentinel.current
+      const el = gallery.current
+      if (!marker || !el) return
+      const full = el.offsetWidth
+      const compact = parseFloat(getComputedStyle(root).fontSize) * 12.5 // h-50
+      const range = Math.max(full - compact, 0)
+      // How far the page has scrolled the gallery's natural place (the marker) past the top of the screen. Measured
+      // from the screen, not the header, so the height follows the scroll alone: the header sliding away mid-shrink
+      // would otherwise make the stage grow back. Once the header has gone the stage's bottom edge meets the content.
+      const shrink = Math.min(Math.max(-marker.getBoundingClientRect().top, 0), range)
+      el.style.setProperty("--stage-h", `${full - shrink}px`)
+      el.style.setProperty("--stage-shrink", `${shrink}px`)
+      el.style.setProperty("--stage-p", `${range ? shrink / range : 1}`)
+    }
+    update()
+    window.addEventListener("scroll", update, { passive: true })
+    window.addEventListener("resize", update)
+    return () => {
+      window.removeEventListener("scroll", update)
+      window.removeEventListener("resize", update)
+    }
+  }, [sentinel, gallery, enabled])
+}
+
+/** Phones: whether the sticky gallery is stuck under the header (its top at the header's bottom, page scrolled). */
+function useStuck(ref: RefObject<HTMLElement | null>, enabled: boolean) {
+  const [stuck, setStuck] = useState(false)
+  useEffect(() => {
+    if (!enabled) return
+    const root = document.documentElement
+    const update = () => {
+      const el = ref.current
+      if (!el) return
+      const header = parseFloat(getComputedStyle(root).getPropertyValue("--header-offset")) || 0
+      // The breadcrumb sits above it, so it only reaches the header's bottom once the page has scrolled.
+      setStuck(window.scrollY > 0 && el.getBoundingClientRect().top <= header + 1)
+    }
+    update()
+    window.addEventListener("scroll", update, { passive: true })
+    window.addEventListener("resize", update)
+    return () => {
+      window.removeEventListener("scroll", update)
+      window.removeEventListener("resize", update)
+    }
+  }, [ref, enabled])
+  return enabled && stuck
 }
 
 /** "Chat with a jewelry consultant" under the panel, centred (Figma 7549:394197). */
@@ -186,31 +250,36 @@ export function AccordionSetting() {
 
   return (
     <AccordionFrame
-      stickyBar={{
-        image: media[0]?.src ?? "",
-        title: setting.name.replace(/ Engagement Ring$/, ""),
-        specs: [METALS[metal].label, previewLabel],
-      }}
       gallery={
-        <SettingGallery
-          key={metal}
-          media={media}
-          previewLabel={previewLabel}
-          // The full-flow study previews the shape in the panel instead (below the metal).
-          previewMenu={
-            shapeInForm ? undefined : (
-              <StonePreviewMenu shapes={setting.shapes} value={previewShape} onChange={setPreviewShape} mobileDetail={`${carat.toFixed(2)} ct`} />
-            )
-          }
-          previewShape={previewShape}
-          mobileNav={isFinalFlow(flow?.base) ? "scroll" : undefined}
-        />
+        // Phones: the sticky preview bar once the gallery has scrolled away (as Flow A's setting PDP).
+        <MobileGalleryBar
+          image={media[0]?.src ?? ""}
+          imageAlt={media[0]?.alt ?? setting.name}
+          title={setting.name}
+          specs={[built.metal, previewLabel]}
+        >
+          <SettingGallery
+            key={metal}
+            media={media}
+            previewLabel={previewLabel}
+            // The full-flow study previews the shape in the panel instead (below the metal).
+            previewMenu={
+              shapeInForm ? undefined : (
+                <StonePreviewMenu shapes={setting.shapes} value={previewShape} onChange={setPreviewShape} mobileDetail={`${carat.toFixed(2)} ct`} />
+              )
+            }
+            previewShape={previewShape}
+            mobileNav={isFinalFlow(flow?.base) ? "scroll" : undefined}
+          />
+        </MobileGalleryBar>
       }
       panel={
         <div className="flex flex-col gap-6">
           <BuildPanel
             current="setting"
             ringTotal={total}
+            // Full-flow study part 1: the popover's total reads "$690 + STONE" (as Flow A's PDP); the rest stays the setting price.
+            explainedTotal={flow?.study?.part === 1 && !stoneFirst ? `${formatPrice(built.price)} + STONE` : undefined}
             lines={[
               { label: "Setting", desc: setting.name, value: formatPrice(built.price) },
               stoneFirst ? { label: "Stone", desc: stone.title, value: formatPrice(stone.price) } : { label: "Stone", desc: "Select your stone" },
@@ -258,7 +327,7 @@ const PICK_ORDER: StonePick["kind"][] = ["size", "value", "quality"]
  * modal open, so Back and the stepper's Edit keep working. Both routes render this same component, so moving
  * between them keeps the page mounted and the modal slides in and out over it.
  */
-export function AccordionStone() {
+export function AccordionStone({ stickyPreview = false, zoomPreview }: { stickyPreview?: boolean; zoomPreview?: "md" | "lg" } = {}) {
   const flow = useFlow()
   const navigate = useNavigate()
   const recommendations = useLocation().pathname.endsWith("/recommendations")
@@ -274,7 +343,7 @@ export function AccordionStone() {
   // Same numbers as the /flow preferences page's Price Explained: the matching stones, so the sum adds up.
   const stonePrice = prices ? range(prices.stone.lo, prices.stone.hi) : "—"
   const total = prices ? range(prices.ring.lo, prices.ring.hi) : "—"
-  const size = <SizeSection sim={sim} setSize={setSize} shopBy={shopBy} final={final} />
+  const size = <SizeSection sim={sim} setSize={setSize} shopBy={shopBy} />
   const budget = <BudgetSection sim={sim} update={update} interactive={shopBy !== "size"} withBand={shopBy === "size"} final={final} />
   const shapeLabel = stoneShape(effectiveShape(prefs)).label
 
@@ -303,19 +372,15 @@ export function AccordionStone() {
 
   return (
     <AccordionFrame
-      stickyBar={{
-        image: setting.image,
-        title: setting.name.replace(/ Engagement Ring$/, ""),
-        specs: [
-          setting.metal,
-          chosenPick
-            ? `Selected: ${shapeLabel} ∙ ${formatSize(chosenPick.stone.size, sim.sizes.unit)}`
-            : `Previewing: ${shapeLabel} ∙ ${formatSize(sim.size, sim.sizes.unit)}`,
-        ],
-      }}
       galleryFull={false}
+      // DYO Prototypes Refined: the compact preview sticks on phones (full width there, as Figma 10207:188212).
+      stickyGallery={stickyPreview}
       // 8px side gutter, lined up with the breadcrumb (as the /flow stone step).
-      gallery={<div className="px-2"><FlowStoneGallery shape={effectiveShape(prefs)} size={chosenPick?.stone.size ?? sim.size} mode="preview" /></div>}
+      gallery={
+        <div className={stickyPreview ? "lg:px-2" : "px-2"}>
+          <FlowStoneGallery shape={effectiveShape(prefs)} size={chosenPick?.stone.size ?? sim.size} mode="preview" compact={stickyPreview} zoom={zoomPreview} />
+        </div>
+      }
       panel={
         <div className="flex flex-col gap-6" data-variant={variant.id}>
           <BuildPanel
@@ -335,7 +400,7 @@ export function AccordionStone() {
                   </>
                 ),
                 value: stonePrice,
-                over: final && sim.overBy !== null,
+                ...overBudget(sim, shopBy),
               },
             ]}
             total={ringTotal}
@@ -367,7 +432,7 @@ export function AccordionStone() {
             ) : (
               <>
                 {/* Natural diamonds, plus lab-grown in the study; the rest show "not part of this test". */}
-                <StoneTypeToggle value={prefs.type} onChange={(type) => (stoneTypes.carries(type) ? update({ type }) : stoneTypes.notCarried())} />
+                <StoneTypeToggle fullNames={stoneTypes.fullNames} value={prefs.type} onChange={(type) => (stoneTypes.carries(type) ? update({ type }) : stoneTypes.notCarried())} />
                 <ShapeSelector
                   value={sim.scope.shape}
                   onChange={(shape) => update({ shape })}
@@ -431,6 +496,21 @@ export function AccordionStone() {
 /** Stone recommendations: the stone step with the recommendations modal open (Figma 7541:353247). The same component, so the page stays mounted. */
 export const AccordionRecommendations = AccordionStone
 
+/** DYO Prototypes Refined · sticky preview: the stone step (and its recommendations) with the compact sticky image. */
+export function AccordionStoneSticky() {
+  return <AccordionStone stickyPreview />
+}
+
+/** DYO Prototypes Refined · sticky preview, zoomed: the same, with the ring cropped larger in the stage. */
+export function AccordionStoneStickyZoom() {
+  return <AccordionStone stickyPreview zoomPreview="md" />
+}
+
+/** DYO Prototypes Refined · sticky preview, zoomed further with a centred "Preview: …" label (Figma 10207:189424). */
+export function AccordionStoneStickyZoomCentred() {
+  return <AccordionStone stickyPreview zoomPreview="lg" />
+}
+
 /* ───────────── Step 3 · Finishing touches ───────────── */
 
 /** The ring's price lines (Figma 7549:388533): setting, stone and any finishing touches. */
@@ -454,16 +534,20 @@ function useRingLines() {
 function useStep3Gallery() {
   const { crown } = useRingBuild()
   const { finishing } = useFlowRingGallery()
+  // Study part 4: the preselected classic crown stays out of the gallery; only an added upgrade shows.
+  const study = useFlow()?.study != null
   return useMemo<GalleryImage[]>(() => {
     const [hero, ...rest] = finishing
     return [
       hero,
       ...(crown
         ? [{ src: crown.image, alt: crown.name, fit: "contain" as const }]
-        : [{ src: CLASSIC_CROWN.image, alt: CLASSIC_CROWN.name, fit: "contain" as const, badge: "Crown on ring", badgePosition: "bottom" as const }]),
+        : study
+          ? []
+          : [{ src: FLOW_CLASSIC_CROWN.image, alt: FLOW_CLASSIC_CROWN.name, fit: "contain" as const, badge: "Crown on ring", badgePosition: "bottom" as const }]),
       ...rest,
     ]
-  }, [finishing, crown])
+  }, [finishing, crown, study])
 }
 
 /** Finishing Touches (Lucid "Step 3 – Finishing Touches: personalize & size"): Test 4 B's sections in the panel. */
@@ -495,7 +579,7 @@ export function AccordionFinish() {
   if (final)
     return (
       <AccordionFrame
-        gallery={<div className="lg:-mt-2"><ProductGallery images={gallery} /></div>}
+        gallery={<div className="lg:-mt-2"><FlowProductGallery images={gallery} /></div>}
         panel={
           <div className="flex flex-col gap-6">
             <BuildPanel current="finishing" ringTotal={total} lines={lines} total={total}>
@@ -524,7 +608,7 @@ export function AccordionFinish() {
   return (
     <AccordionFrame
       // Test 4's gallery pads 8px all round; pulled up so it starts right under the breadcrumb.
-      gallery={<div className="lg:-mt-2"><ProductGallery images={gallery} /></div>}
+      gallery={<div className="lg:-mt-2"><FlowProductGallery images={gallery} /></div>}
       panel={
         <div className="flex flex-col gap-6">
           {/* Figma 7549:388638: ring size first, then personalization and the wedding band. */}
@@ -560,7 +644,7 @@ export function AccordionReview() {
 
   return (
     <AccordionFrame
-      gallery={<div className="lg:-mt-2"><ProductGallery images={gallery} /></div>}
+      gallery={<div className="lg:-mt-2"><FlowProductGallery images={gallery} /></div>}
       panel={
         <div className="flex flex-col gap-6">
           {/* Figma 7549:392444: every step closed, the price box, then Add Ring to Bag. */}

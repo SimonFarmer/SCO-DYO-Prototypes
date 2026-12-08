@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { Outlet, useLocation, useNavigate } from "react-router"
 import { HeartStraightIcon } from "@phosphor-icons/react"
 import { diamondName } from "@/data/diamonds"
-import { GLP_PATH } from "@/data/plp"
+import { GLP_PATH, PLP_PATH } from "@/data/plp"
 import { useRingBuild } from "@/state/ring-build"
 import { findFlowDiamond } from "./stone/find-diamond"
 import { useNotInTest } from "@/components/prototype/not-in-test"
@@ -45,12 +45,25 @@ export const DYO_BASE = "/dyo"
 export const FINAL_STEPS_BASE = "/final"
 export const FINAL_ACCORDION_BASE = "/final-accordion"
 
-const BASES = [ACCORDION_BASE, STUDY_A_BASE, STUDY_B_BASE, DYO_BASE, FINAL_ACCORDION_BASE, FINAL_STEPS_BASE, FLOW_BASE] as const
+/**
+ * DYO Prototypes Refined (/refined): design refinements tried on a copy of a study flow, so the study itself stays
+ * as tested. Sticky preview: Flow B (accordion) with the stone step's image compacted and sticky on phones
+ * (Figma 10207:188212). Its own base, config and build; otherwise it behaves exactly as /study/b.
+ */
+export const REFINED_STICKY_BASE = "/refined/sticky-preview"
+/** As the sticky preview, with the ring zoomed in the same 200px stage (Figma 10207:189420). */
+export const REFINED_ZOOM_BASE = "/refined/sticky-preview-zoom"
+/** Zoomed further, with a shorter centred label (Figma 10207:189424). */
+export const REFINED_ZOOM_LG_BASE = "/refined/sticky-preview-zoom-centred"
+/** DYO Prototypes Refined · PLP Filter & Sort in the mobile bottom nav (Figma 10186:171810). A copy of Flow B. */
+export const REFINED_PLP_BASE = "/refined/plp-filter-nav"
+
+const BASES = [ACCORDION_BASE, STUDY_A_BASE, STUDY_B_BASE, REFINED_STICKY_BASE, REFINED_ZOOM_BASE, REFINED_ZOOM_LG_BASE, REFINED_PLP_BASE, DYO_BASE, FINAL_ACCORDION_BASE, FINAL_STEPS_BASE, FLOW_BASE] as const
 export type FlowBase = (typeof BASES)[number]
 
 /** The bases that use the accordion step pages. */
 // eslint-disable-next-line react-refresh/only-export-components
-export const isAccordionBase = (base: FlowBase) => base === ACCORDION_BASE || base === STUDY_B_BASE || base === FINAL_ACCORDION_BASE
+export const isAccordionBase = (base: FlowBase) => base === ACCORDION_BASE || base === STUDY_B_BASE || base === REFINED_STICKY_BASE || base === REFINED_ZOOM_BASE || base === REFINED_ZOOM_LG_BASE || base === REFINED_PLP_BASE || base === FINAL_ACCORDION_BASE
 
 /** The finalised builds: /dyo (Diamond PLP and PDP) and the two finalised flows, which share its pages and rules. */
 // eslint-disable-next-line react-refresh/only-export-components
@@ -60,8 +73,8 @@ export const isFinalBase = (base: FlowBase | undefined) => base === DYO_BASE || 
 // eslint-disable-next-line react-refresh/only-export-components
 export const isFinalFlow = (base: FlowBase | undefined) => base === FINAL_STEPS_BASE || base === FINAL_ACCORDION_BASE
 
-/** Study bases: which flow of the A/B study. */
-const STUDY_FLOW: Partial<Record<FlowBase, StudyFlow>> = { [STUDY_A_BASE]: "a", [STUDY_B_BASE]: "b" }
+/** Study bases: which flow of the A/B study (the refined copies run as the flow they copy). */
+const STUDY_FLOW: Partial<Record<FlowBase, StudyFlow>> = { [STUDY_A_BASE]: "a", [STUDY_B_BASE]: "b", [REFINED_STICKY_BASE]: "b", [REFINED_ZOOM_BASE]: "b", [REFINED_ZOOM_LG_BASE]: "b", [REFINED_PLP_BASE]: "b" }
 export type StudyFlow = "a" | "b"
 export type StudyPart = 1 | 2 | 3 | 4
 
@@ -96,11 +109,14 @@ export const FLOW_DEFAULTS: FlowConfig = { t1: "B", t2: "B", t31: "B", t32: "A",
  * The study's stone preview per flow (Lucid): Flow A carat first (Test 2 A), Flow B size + budget (Test 2 C).
  * The other tests keep the full flows' defaults.
  */
-// The finalised flows are budget-led (Figma "Budget-led Diamond Preview"): the budget sets the green carat band and the
-// carat handle stays where the shopper leaves it, inside or outside the band (Test 2 C, Size + Budget).
 const BASE_DEFAULTS: Partial<Record<FlowBase, Partial<FlowConfig>>> = {
   [STUDY_A_BASE]: { t2: "A" },
   [STUDY_B_BASE]: { t2: "C" },
+  [REFINED_STICKY_BASE]: { t2: "C" },
+  [REFINED_ZOOM_BASE]: { t2: "C" },
+  [REFINED_ZOOM_LG_BASE]: { t2: "C" },
+  [REFINED_PLP_BASE]: { t2: "C" },
+  // The finalised flows are budget-led (Figma "Budget-led Diamond Preview"): Test 2 C, Size + Budget.
   [FINAL_STEPS_BASE]: { t2: "C" },
   [FINAL_ACCORDION_BASE]: { t2: "C" },
 }
@@ -257,6 +273,12 @@ const flowGlpLink = (to: string, base: FlowBase) => {
   return `/diamonds?type=natural${shape ? `&shape=${encodeURIComponent(shape)}` : ""}&from=nav`
 }
 
+/** A Shop by Stone link's shape (/natural-diamonds?shape=oval → "oval"); null for any other link. */
+const shopByStoneShape = (to: string) => {
+  const url = new URL(to, "http://prototype")
+  return url.pathname === GLP_PATH ? url.searchParams.get("shape") : null
+}
+
 /**
  * The browser tab's title on the flow's own pages, as the PLPs set theirs ("Engagement Rings | Shane Co."), instead
  * of the prototype index's. The PLPs (settings and diamonds) set their own title, so they are left alone.
@@ -335,11 +357,17 @@ export function FlowLayout({ base = FLOW_BASE }: { base?: FlowBase }) {
     (to: string) => {
       // Shop by Stone stays in the build (the stone step's own catalog), so no exit warning and nothing is reset:
       // the study's fixed setting (parts 2 and 3) carries over.
+      // Full-flow study part 1 (Choose a Setting): Shop by Stone opens the settings PLP filtered to that shape,
+      // so the task stays on choosing a setting (the menu only navigates in part 1).
+      if (studyFlow && part === 1) {
+        const shape = shopByStoneShape(to)
+        if (shape) return go(`${PLP_PATH}?shape=${encodeURIComponent(shape)}`)
+      }
       const glp = flowGlpLink(to, base)
       if (glp) return go(glp)
       return inBuild && customized ? setPending(toFlowPath(to)) : go(to)
     },
-    [inBuild, customized, go, toFlowPath, base],
+    [inBuild, customized, go, toFlowPath, studyFlow, part, base],
   )
 
   /**

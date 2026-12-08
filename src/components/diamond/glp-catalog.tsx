@@ -113,6 +113,13 @@ export const STONE_TYPE_OPTIONS = [
   { id: "gemstone", label: "Gemstones" },
 ]
 
+/** The same toggle with the types spelled out in full (the full DYO flows and the study). */
+export const FULL_STONE_TYPE_OPTIONS = [
+  { id: "natural", label: "Natural Diamonds" },
+  { id: "lab", label: "Lab Grown Diamonds" },
+  { id: "gemstone", label: "Colorful Gemstones" },
+]
+
 /** The Diamond GLP prototype as built (Test 3's natural diamonds). */
 export const NATURAL_GLP: GlpCatalog = {
   hero: {

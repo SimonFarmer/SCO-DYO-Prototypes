@@ -32,11 +32,20 @@ export function stoneName(p: StonePrefs, shapeId: string) {
 }
 
 /**
+ * Size + Budget over budget (Test 2 C, full-flow study): the stone price in red and a red note under it. The note
+ * slot stays (null within budget) so it slides in and out.
+ */
+export function overBudget(sim: StoneSim, shopBy: ShopBy): { over?: boolean; note?: string | null } {
+  if (shopBy !== "both") return {}
+  return { over: sim.overBy !== null, note: sim.overBy ? `Selection is +${formatPrice(sim.overBy)} above your budget` : null }
+}
+
+/**
  * Size section: carats for diamonds, millimetres for gemstones (as shaneco.com). In the budget modes the
  * green band is the sizes in stock at the budget. Budget first holds the handle inside it (the chosen size
  * is kept in the URL, so widening the budget restores it); Size + Budget lets it go outside.
  */
-export function SizeSection({ sim, setSize, shopBy, final = false }: { sim: StoneSim; setSize: (v: number) => void; shopBy: ShopBy; final?: boolean }) {
+export function SizeSection({ sim, setSize, shopBy }: { sim: StoneSim; setSize: (v: number) => void; shopBy: ShopBy }) {
   const withBand = shopBy !== "size"
   const band = withBand && sim.budgetSizes.length ? { from: sim.budgetSizes[0], to: sim.budgetSizes[sim.budgetSizes.length - 1] } : null
   // Budget first can't show a size with nothing in the budget; Size + Budget still can.
@@ -56,8 +65,7 @@ export function SizeSection({ sim, setSize, shopBy, final = false }: { sim: Ston
           onChange={(v) => setSize(snapSize(v, sim.sizes))}
           largest={sim.largest}
           band={band}
-          // Finalised flows: past the band, the sizes up to the handle are tinted pink (Figma "Carat Over Budget").
-          over={final && sim.overBy !== null}
+          over={sim.overBy !== null}
         />
       )}
     </section>
@@ -102,7 +110,7 @@ export function BudgetSection({
           hi={sim.budgetHi}
           onChange={interactive ? (budgetLo, budgetHi) => update({ budgetLo, budgetHi }) : undefined}
           band={withBand ? sim.sizeRing : null}
-          projection={final && sim.overBy ? sim.sizeRing?.lo : null}
+          projection={sim.overBy ? sim.sizeRing?.lo : null}
           fields={final && interactive}
         />
       )}
@@ -131,7 +139,7 @@ export function FlowStonePreferences() {
   const stonePrice = prices ? range(prices.stone.lo, prices.stone.hi) : "—"
   const total = prices ? range(prices.ring.lo, prices.ring.hi) : "—"
 
-  const size = <SizeSection sim={sim} setSize={setSize} shopBy={shopBy} final={final} />
+  const size = <SizeSection sim={sim} setSize={setSize} shopBy={shopBy} />
   const budget = <BudgetSection sim={sim} update={update} interactive={shopBy !== "size"} withBand={shopBy === "size"} final={final} />
 
   return (
@@ -155,7 +163,7 @@ export function FlowStonePreferences() {
         )}
         <SectionDivider />
         {/* Natural diamonds, plus lab-grown in the study; the rest show "not part of this test". */}
-        <StoneTypeToggle value={prefs.type} onChange={(type) => (stoneTypes.carries(type) ? update({ type }) : stoneTypes.notCarried())} />
+        <StoneTypeToggle fullNames={stoneTypes.fullNames} value={prefs.type} onChange={(type) => (stoneTypes.carries(type) ? update({ type }) : stoneTypes.notCarried())} />
         <ShapeSelector
           value={sim.scope.shape}
           onChange={(shape) => update({ shape })}
@@ -184,12 +192,12 @@ export function FlowStonePreferences() {
               desc: (
                 <>
                   {stoneName(prefs, sim.scope.shape)} (<span className="font-semibold">{formatSize(sim.size, sim.sizes.unit)} ±</span>
-                  {shopBy === "both" && !(final && sim.overBy) && (sim.inBudget ? ", in your budget" : ", outside your budget")})
+                  {/* Over budget, the red line under the row says so (Test 2 C). */}
+                  {shopBy === "both" && !sim.overBy && (sim.inBudget ? ", in your budget" : ", outside your budget")})
                 </>
               ),
               price: stonePrice,
-              // Finalised flows: over budget, the price in red and a red note under the row (Figma "Carat Over Budget").
-              ...(final ? { over: sim.overBy !== null, note: sim.overBy ? `Selection is +${formatPrice(sim.overBy)} above your budget` : null } : {}),
+              ...overBudget(sim, shopBy),
             },
           ]}
           total={total}

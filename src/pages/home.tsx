@@ -124,7 +124,12 @@ export function Home() {
   const { resetAll } = useRingBuild()
   return (
     <main className="mx-auto flex max-w-2xl flex-col gap-8 px-margin py-16">
-      <h1 className="type-h3 text-primary">DYO prototypes</h1>
+      <div className="flex flex-col gap-2">
+        <h1 className="type-h3 text-primary">DYO prototypes</h1>
+        <Link to="/refined" className="text-sm leading-5 font-medium text-primary underline">
+          DYO Prototypes Refined →
+        </Link>
+      </div>
       {PROTOTYPES.map((p) => (
         <section key={p.test} className="flex flex-col gap-3">
           <h2 className="type-label-xs text-muted-foreground">{p.test}</h2>

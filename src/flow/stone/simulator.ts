@@ -27,7 +27,7 @@ import {
   type StoneScope,
   type StoneTypeId,
 } from "@/data/stones"
-import { FLOW_BASE, stoneQueryKey, useFlow } from "@/flow/flow-context"
+import { FLOW_BASE, isFinalFlow, stoneQueryKey, useFlow } from "@/flow/flow-context"
 import { STONE_PREFERENCE_VARIANTS, type ShopBy, type StonePreferenceVariant } from "@/pages/test-2/variants"
 import { useRingBuild } from "@/state/ring-build"
 
@@ -298,7 +298,13 @@ export function useFlowStonePrefs() {
   const [params] = useSearchParams()
   const navigate = useNavigate()
   const prefs = useMemo(() => parse(params, setting.price), [params, setting.price])
-  const sim = useMemo(() => simulate(variant.shopBy, prefs, setting.price), [variant.shopBy, prefs, setting.price])
+  // The over-budget display (red projection, pink run, red stone price and note): the full-flow study's, and the
+  // finalised flows' (Figma "Carat Over Budget", 10287:9863).
+  const study = flow?.study != null || isFinalFlow(flow?.base)
+  const sim = useMemo(() => {
+    const s = simulate(variant.shopBy, prefs, setting.price)
+    return study ? s : { ...s, overBy: null }
+  }, [variant.shopBy, prefs, setting.price, study])
   const filters = useMemo(() => prefsFilters(prefs, sim), [prefs, sim])
   const matching = useMemo(() => (sim.blocked ? [] : filterStones(filters)), [filters, sim.blocked])
   const prices = useMemo(() => matchingPrices(matching, setting.price), [matching, setting.price])

@@ -7,6 +7,7 @@ import {
   ENGRAVING,
   SETTING,
   STONE,
+  STUDY_BANDS,
   WEDDING_BANDS,
   type Crown,
   type EngravingStyle,
@@ -94,7 +95,7 @@ interface RingBuild extends BuildState {
  * A and B are Test 4's variants; T3 is Test 3's own build, so a stone picked there never shows up in Test 4.
  * FLOW is the full DYO flow (/flow), kept apart from every unmoderated test.
  */
-type BuildKey = "A" | "B" | "T3" | "FLOW" | "FLOWA" | "STUDYA" | "STUDYB" | "DYO" | "FINALS" | "FINALA"
+type BuildKey = "A" | "B" | "T3" | "FLOW" | "FLOWA" | "STUDYA" | "STUDYB" | "REFINEDSTICKY" | "REFINEDZOOM" | "REFINEDZOOMLG" | "REFINEDPLP" | "DYO" | "FINALS" | "FINALA"
 
 /**
  * Starting state per build, following the Figma frames:
@@ -110,6 +111,13 @@ const INITIAL: Record<BuildKey, BuildState> = {
   /** The full-flow study's two flows (/study/a, /study/b): their own builds, set up by each task's entry link. */
   STUDYA: { ringSize: null, engraving: null, crownId: null, bandId: null, bandEngraving: null, stone: null, settingId: null, settingMetal: null, shape: null, start: null, settingChosen: null },
   STUDYB: { ringSize: null, engraving: null, crownId: null, bandId: null, bandEngraving: null, stone: null, settingId: null, settingMetal: null, shape: null, start: null, settingChosen: null },
+  /** DYO Prototypes Refined · sticky preview (/refined/sticky-preview, a copy of /study/b): its own build. */
+  REFINEDSTICKY: { ringSize: null, engraving: null, crownId: null, bandId: null, bandEngraving: null, stone: null, settingId: null, settingMetal: null, shape: null, start: null, settingChosen: null },
+  /** DYO Prototypes Refined · sticky preview, zoomed (/refined/sticky-preview-zoom): its own build. */
+  REFINEDZOOM: { ringSize: null, engraving: null, crownId: null, bandId: null, bandEngraving: null, stone: null, settingId: null, settingMetal: null, shape: null, start: null, settingChosen: null },
+  /** DYO Prototypes Refined · zoomed further, centred label (/refined/sticky-preview-zoom-centred): its own build. */
+  REFINEDZOOMLG: { ringSize: null, engraving: null, crownId: null, bandId: null, bandEngraving: null, stone: null, settingId: null, settingMetal: null, shape: null, start: null, settingChosen: null },
+  REFINEDPLP: { ringSize: null, engraving: null, crownId: null, bandId: null, bandEngraving: null, stone: null, settingId: null, settingMetal: null, shape: null, start: null, settingChosen: null },
   /** The finalised DYO build (/dyo): its own build, apart from the tests and studies. */
   DYO: { ringSize: null, engraving: null, crownId: null, bandId: null, bandEngraving: null, stone: null, settingId: null, settingMetal: null, shape: null, start: null, settingChosen: null },
   /** The finalised flows (/final step-by-step, /final-accordion): a build each. */
@@ -141,6 +149,10 @@ function flowSetting(settingId: string | null | undefined, metal: MetalId | null
 function buildKeyFor(pathname: string, search: string): BuildKey {
   if (/^\/study\/a(\/|$)/.test(pathname)) return "STUDYA"
   if (/^\/study\/b(\/|$)/.test(pathname)) return "STUDYB"
+  if (/^\/refined\/sticky-preview(\/|$)/.test(pathname)) return "REFINEDSTICKY"
+  if (/^\/refined\/sticky-preview-zoom(\/|$)/.test(pathname)) return "REFINEDZOOM"
+  if (/^\/refined\/sticky-preview-zoom-centred(\/|$)/.test(pathname)) return "REFINEDZOOMLG"
+  if (/^\/refined\/plp-filter-nav(\/|$)/.test(pathname)) return "REFINEDPLP"
   if (/^\/flow-accordion(\/|$)/.test(pathname)) return "FLOWA"
   if (/^\/dyo(\/|$)/.test(pathname)) return "DYO"
   if (/^\/final-accordion(\/|$)/.test(pathname)) return "FINALA"
@@ -188,14 +200,14 @@ export function RingBuildProvider({ children }: { children: ReactNode }) {
   const value = useMemo<RingBuild>(() => {
     const update = (patch: Partial<BuildState>) => setBuilds((b) => ({ ...b, [key]: { ...b[key], ...patch } }))
     const stone = state.stone ?? STONE
-    const isFlow = key === "FLOW" || key === "FLOWA" || key === "STUDYA" || key === "STUDYB" || key === "DYO" || key === "FINALS" || key === "FINALA"
+    const isFlow = key === "FLOW" || key === "FLOWA" || key === "STUDYA" || key === "STUDYB" || key === "REFINEDSTICKY" || key === "REFINEDZOOM" || key === "REFINEDZOOMLG" || key === "REFINEDPLP" || key === "DYO" || key === "FINALS" || key === "FINALA"
     const pickedCrown = CROWNS.find((c) => c.id === state.crownId) ?? null
     // Full flows: the crown is sized to the shopper's own stone.
     const crown = pickedCrown && isFlow ? { ...pickedCrown, holds: crownHolds(stone) } : pickedCrown
     const styleOf = (e: Engraving | null) => (e ? (ENGRAVING.styles.find((s) => s.id === e.styleId) ?? null) : null)
     const engravingStyle = styleOf(state.engraving)
     const setting = isFlow ? flowSetting(state.settingId, state.settingMetal) : SETTING
-    const pickedBand = WEDDING_BANDS.find((b) => b.id === state.bandId) ?? null
+    const pickedBand = [...WEDDING_BANDS, ...STUDY_BANDS].find((b) => b.id === state.bandId) ?? null
     // Full flows: the band is matched to the engagement ring's metal (as the band sheet says).
     const band = pickedBand && isFlow ? { ...pickedBand, metal: setting.metal } : pickedBand
     const bandEngraving = band ? state.bandEngraving : null

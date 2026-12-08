@@ -46,9 +46,10 @@ export function InlineRecommendations({
   const flow = useFlow()
   // Finalised accordion (Figma 10286:27549): "Change preferences", and each tile with its ring total.
   const final = isFinalFlow(flow?.base)
-  // Part 3: the pick's own Quickview, saying why it was picked (Figma 8287:14562). The finalised flows' Diamond
+  // Parts 2 and 3: the pick's own Quickview, saying why it was picked (Figma 8224:48249). The finalised flows' Diamond
   // Quickview says why too (Figma "Diamond Quickview", 10302:17728).
-  const whyPicked = flow?.study?.part === 3 || final
+  const part = flow?.study?.part
+  const whyPicked = part === 2 || part === 3 || final
   return (
     <div className="flex flex-col gap-6 animate-in fade-in duration-200">
       <div className="flex flex-col gap-4.5">
