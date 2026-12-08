@@ -457,6 +457,8 @@ export interface NavLink {
   to: string | null
   /** Illustration shown before the label (Stone Shapes, Figma SCO Drop 1 "Stone Shape" 28px). */
   icon?: string
+  /** Live in the finalised DYO build (/dyo) only; elsewhere the link stays "not part of this test", as tested. */
+  dyoOnly?: boolean
 }
 
 export interface NavGroup {
@@ -525,9 +527,12 @@ export const NAV_SECTIONS: NavSection[] = [
       },
       {
         heading: "Stone Types",
+        // Finalised build: each starts a ring with that stone type (Shop by Stone); "Color Lab-Grown Diamonds" opens
+        // lab-grown with the four fancy colors chosen in the Diamond Color filter.
         links: [
-          { label: "Natural Diamonds", to: null },
-          { label: "Lab-Grown Diamonds", to: null },
+          { label: "Natural Diamonds", to: `${GLP_PATH}?type=natural&start=stone`, dyoOnly: true },
+          { label: "Lab-Grown Diamonds", to: `${GLP_PATH}?type=lab&start=stone`, dyoOnly: true },
+          { label: "Color Lab-Grown Diamonds", to: `${GLP_PATH}?type=lab&color=fancy&start=stone`, dyoOnly: true },
           { label: "Gemstones", to: null },
         ],
       },

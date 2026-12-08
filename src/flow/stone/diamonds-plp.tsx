@@ -43,7 +43,7 @@ import { useFlowStonePrefs as useStonePrefs } from "./simulator"
 import { useFlowSelectDiamond } from "./use-flow-stone"
 
 /** The GLP's filter state plus the gemstone kinds (gemstones only). */
-type PlpFilters = DiamondFilterState & { gems: string[] }
+export type PlpFilters = DiamondFilterState & { gems: string[] }
 
 const INTRO: Record<StoneTypeId, string> = {
   natural: NATURAL_GLP.hero.intro,
@@ -62,7 +62,7 @@ const GEM_EXPLORE: GlpCatalog["explore"] = [
   { key: "clarity", label: "Clarity", copy: "Clarity grades visible inclusions, from Included to Very Clean. Most colored gemstones have some.", learnMore: true },
 ]
 
-const SORTERS: Record<GlpSort, (a: LooseStone, b: LooseStone) => number> = {
+export const SORTERS: Record<GlpSort, (a: LooseStone, b: LooseStone) => number> = {
   popular: (a, b) => b.popularity - a.popularity,
   "price-asc": (a, b) => a.price - b.price,
   "price-desc": (a, b) => b.price - a.price,
@@ -70,7 +70,7 @@ const SORTERS: Record<GlpSort, (a: LooseStone, b: LooseStone) => number> = {
   "carat-asc": (a, b) => a.size - b.size || a.price - b.price,
 }
 
-const shapeLabel = (id: string) => stoneShape(id).label as Shape
+export const shapeLabel = (id: string) => stoneShape(id).label as Shape
 const shapeId = (label: string) => STONE_SHAPES.find((s) => s.label === label)?.id ?? label.toLowerCase()
 
 /** Size bounds from stock: carats to the nearest 0.1 ct, millimetres as Shane Co. offers them. */
@@ -89,7 +89,7 @@ function sizeRange(type: StoneTypeId): [number, number] {
  * The GLP catalogue for one Test 2 stone type: the same hero, sidebar and wording as the Diamond GLP, over
  * Test 2's natural, lab-grown or gemstone stock (gemstones in millimetres, with their own grades).
  */
-function catalogFor(type: StoneTypeId, back: GlpCatalog["hero"]["back"], onType: (t: StoneTypeId) => void): GlpCatalog {
+export function catalogFor(type: StoneTypeId, back: GlpCatalog["hero"]["back"], onType: (t: StoneTypeId) => void): GlpCatalog {
   const gem = type === "gemstone"
   const g = gradesFor(type)
   const grades = { cut: g.cut.map((x) => x.label), color: g.color.map((x) => x.label), clarity: g.clarity.map((x) => x.label) }
@@ -181,7 +181,7 @@ function catalogFor(type: StoneTypeId, back: GlpCatalog["hero"]["back"], onType:
 }
 
 /** Test 2's filters (from the shopper's preferences) as the GLP's filter state. */
-function fromStoneFilters(f: StoneFilters, none: PlpFilters): PlpFilters {
+export function fromStoneFilters(f: StoneFilters, none: PlpFilters): PlpFilters {
   const clamp = (v: number | null, [lo, hi]: [number, number], fallback: number) => (v === null ? fallback : Math.min(hi, Math.max(lo, v)))
   const grades = gradesFor(f.type)
   return {
@@ -197,7 +197,7 @@ function fromStoneFilters(f: StoneFilters, none: PlpFilters): PlpFilters {
 }
 
 /** The GLP's filter state back to Test 2's stone filters. */
-function toStoneFilters(f: PlpFilters, type: StoneTypeId): StoneFilters {
+export function toStoneFilters(f: PlpFilters, type: StoneTypeId): StoneFilters {
   const cuts = gradesFor(type).cut.map((x) => x.label)
   return {
     type,
@@ -370,7 +370,7 @@ export function FlowDiamondsPlp() {
 }
 
 /** Shop by Stone's breadcrumb, in the back bar's place: Home › Diamonds. */
-function CrumbBar() {
+export function CrumbBar() {
   return (
     <div className="bg-secondary pt-2">
       <Breadcrumb items={FLOW_CRUMBS.diamonds} className="h-10 px-page py-0" />

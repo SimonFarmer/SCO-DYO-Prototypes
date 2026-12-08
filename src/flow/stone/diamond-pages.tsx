@@ -1,3 +1,4 @@
+import { useEffect } from "react"
 import { useLocation, useNavigate, useParams, useSearchParams } from "react-router"
 import { DiamondPdp } from "@/components/diamond/diamond-pdp"
 import { DIAMONDS } from "@/data/diamonds"
@@ -25,6 +26,8 @@ export function FlowDiamondPdp() {
   const diamond = findFlowDiamond(useParams().id) ?? DIAMONDS[0]
   const layout = SPECS_VARIANTS[flow?.config.t32 ?? "A"].layout
 
+  useLandOnSection(params.get("section"), diamond.id)
+
   let backBar = null
   if (flow?.study) {
     const recs = params.get("from") === "recs"
@@ -39,4 +42,27 @@ export function FlowDiamondPdp() {
     )
   }
   return <DiamondPdp key={diamond.id} diamond={diamond} specLayout={layout} onSelect={() => selectDiamond(diamond)} stickyBar backBar={backBar} />
+}
+
+/**
+ * A link to a section below the fold (the Quickview's "Understand the 4Cs": ?section=four-cs) lands on it, clear of the
+ * sticky bars. A parameter rather than a #hash, so the browser's own anchor jump doesn't put it under them.
+ */
+// eslint-disable-next-line react-refresh/only-export-components
+export function useLandOnSection(section: string | null, key: string) {
+  useEffect(() => {
+    if (!section) return
+    const land = () => {
+      const target = document.getElementById(section)?.closest("section") ?? document.getElementById(section)
+      if (!target) return
+      const pinned = [...document.querySelectorAll<HTMLElement>("body *")].filter((el) => {
+        const s = getComputedStyle(el)
+        return (s.position === "sticky" || s.position === "fixed") && el.getBoundingClientRect().top <= 1 && el.offsetHeight < innerHeight / 2
+      })
+      const cover = pinned.reduce((h, el) => Math.max(h, el.getBoundingClientRect().bottom), 0)
+      window.scrollTo({ top: target.getBoundingClientRect().top + window.scrollY - cover })
+    }
+    const timers = [50, 400].map((ms) => window.setTimeout(land, ms))
+    return () => timers.forEach((t) => window.clearTimeout(t))
+  }, [section, key])
 }

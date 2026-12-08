@@ -280,6 +280,7 @@ export function DiamondFilters({ value, onChange }: { value: DiamondFilterState;
           parse={(s) => Number(s.replace(/[^\d.]/g, ""))}
           onChange={(price) => set({ price })}
         />
+        {catalog.priceNote?.(value)}
       </FilterSection>
 
       <FilterSection title="Stone Shape">
@@ -316,6 +317,8 @@ export function DiamondFilters({ value, onChange }: { value: DiamondFilterState;
           onChange={(carat) => set({ carat })}
         />
       </FilterSection>
+
+      {catalog.afterSize?.(value, onChange)}
 
       {catalog.presets && (
       <div className="flex flex-col gap-3 border-b border-muted pt-3 pb-5">
@@ -370,9 +373,11 @@ export function DiamondFilters({ value, onChange }: { value: DiamondFilterState;
         </div>
       </FilterSection>
 
-      <FilterSection title="Color" info={catalog.info.color} onLearnMore={learnMore("color")}>
-        <GradeSlider label="Color" grades={catalog.grades.color} value={value.color} onChange={(color) => set({ color, preset: null })} />
-      </FilterSection>
+      {!catalog.hideColorGrade?.(value) && (
+        <FilterSection title="Color" info={catalog.info.color} onLearnMore={learnMore("color")}>
+          <GradeSlider label="Color" grades={catalog.grades.color} value={value.color} onChange={(color) => set({ color, preset: null })} />
+        </FilterSection>
+      )}
 
       <FilterSection title="Clarity" info={catalog.info.clarity} onLearnMore={learnMore("clarity")}>
         <GradeSlider label="Clarity" grades={catalog.grades.clarity} value={value.clarity} onChange={(clarity) => set({ clarity, preset: null })} />

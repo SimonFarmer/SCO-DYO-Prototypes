@@ -1,5 +1,6 @@
 import { EnvelopeSimpleIcon, HeartStraightIcon } from "@phosphor-icons/react"
 import { EllipsisVertical, MessageCircle } from "lucide-react"
+import type { ReactNode } from "react"
 import { useNotInTest } from "@/components/prototype/not-in-test"
 import { SpecList, SpecTiles, type SpecLayout } from "@/components/diamond/diamond-specs"
 import { DeliveryOptions, DyoAssurances } from "@/components/pdp/setting-buy-form"
@@ -35,10 +36,16 @@ interface DiamondBuyFormProps {
   onUnderstand4Cs?: () => void
   /** The "More options" (⋯) menu beside Select; the flows drop it. */
   moreMenu?: boolean
+  /** Finalised build: two lines of the description above "View Product Details" (as the Settings PDP). */
+  description?: string
+  /** Finalised build: Price Explained only once a setting is chosen (start with a setting). Default on. */
+  priceExplained?: boolean
+  /** Finalised build: the journey's actions in place of Select this Diamond (loose: Add to Ring / Pendant / Bag). */
+  actions?: ReactNode
 }
 
 /** Right-hand column of the Diamond PDP (Figma 7375:134824 list / 7375:129294 tiles). */
-export function DiamondBuyForm({ diamond, specLayout, onSelect, onViewDetails, onUnderstand4Cs, moreMenu = true }: DiamondBuyFormProps) {
+export function DiamondBuyForm({ diamond, specLayout, onSelect, onViewDetails, onUnderstand4Cs, moreMenu = true, description, priceExplained = true, actions }: DiamondBuyFormProps) {
   const notInTest = useNotInTest()
   return (
     <div className="flex flex-col gap-8">
@@ -52,15 +59,29 @@ export function DiamondBuyForm({ diamond, specLayout, onSelect, onViewDetails, o
                 <span className="text-lg font-semibold text-primary">{formatPrice(diamond.price)}</span>
                 <span className="type-label-xs font-medium text-muted-foreground">Diamond only price</span>
               </span>
-              <span className="text-sm leading-none font-medium text-muted-foreground" aria-hidden>
-                ∙
-              </span>
-              <PriceExplained diamond={diamond} />
+              {priceExplained && (
+                <>
+                  <span className="text-sm leading-none font-medium text-muted-foreground" aria-hidden>
+                    ∙
+                  </span>
+                  <PriceExplained diamond={diamond} />
+                </>
+              )}
             </div>
           </div>
-          <Button variant="link" className="h-auto px-0 w-fit py-2" onClick={onViewDetails}>
-            View product details
-          </Button>
+          {description ? (
+            // Finalised build (Figma 10254:499662): two lines of the description, truncated, then the details drawer.
+            <div className="flex flex-col gap-2">
+              <p className="line-clamp-2 text-sm font-medium text-muted-foreground">{description}</p>
+              <Button variant="link" className="h-auto w-fit px-0 py-2" onClick={onViewDetails}>
+                View Product Details
+              </Button>
+            </div>
+          ) : (
+            <Button variant="link" className="h-auto px-0 w-fit py-2" onClick={onViewDetails}>
+              View product details
+            </Button>
+          )}
         </div>
         <Separator className="my-3 bg-muted" />
         <section className="flex flex-col gap-6" aria-labelledby="diamond-quality">
@@ -92,6 +113,7 @@ export function DiamondBuyForm({ diamond, specLayout, onSelect, onViewDetails, o
 
       <div className="flex flex-col items-center gap-4">
         <div className="flex w-full flex-col gap-2">
+          {actions ?? (
           <div className="flex gap-2">
             <Button className="flex-1" onClick={onSelect}>
               Select this Diamond
@@ -109,6 +131,7 @@ export function DiamondBuyForm({ diamond, specLayout, onSelect, onViewDetails, o
               </DropdownMenu>
             )}
           </div>
+          )}
           <div className="flex gap-2">
             <Button variant="outline" className="flex-1 px-6" onClick={() => notInTest("Saving")}>
               <HeartStraightIcon />

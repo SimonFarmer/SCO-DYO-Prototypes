@@ -27,6 +27,8 @@ export interface GlpCatalog {
   hero: {
     title: string
     intro: string
+    /** null drops "Design Your Own · Select Your Stone" (finalised build: loose diamond shopping) */
+    eyebrow?: null
     /** "Back to stone preferences". `inBar`: the page shows it in its own sticky bar instead (the full flows), so the hero leaves it out. */
     back: { label: string; onClick?: () => void; inBar?: boolean }
     /** Natural | Lab-Grown | Gemstones. Without `onChange`, only Natural is live (other types say "not part of this test"). */
@@ -50,6 +52,12 @@ export interface GlpCatalog {
   chips: (f: DiamondFilterState) => AppliedChip[]
   /** Extra sidebar section after Stone Shape (Test 2: the gemstone kinds) */
   extraFilters?: (value: DiamondFilterState, onChange: (f: DiamondFilterState) => void) => ReactNode
+  /** Sidebar section after Carat, before the "What matters most?" presets (finalised build: lab-grown Diamond Color) */
+  afterSize?: (value: DiamondFilterState, onChange: (f: DiamondFilterState) => void) => ReactNode
+  /** Under the price fields (finalised build, setting first: the setting + stone = ring total breakdown) */
+  priceNote?: (value: DiamondFilterState) => ReactNode
+  /** Hides the D–M Color grade (finalised build: only fancy colors chosen, which sit outside that scale) */
+  hideColorGrade?: (value: DiamondFilterState) => boolean
   /** Carat, Cut, Color and Clarity "Learn More" open the 4Cs drawers (full-flow study); otherwise "not part of this test". */
   education?: boolean
   /**

@@ -7,6 +7,38 @@ const STUDY_PARTS = ["Part 1: Choose a Setting", "Part 2: Preview a Stone and Pi
 
 const PROTOTYPES = [
   {
+    // Finalised flows (Figma "DESIGNS" pages): both step interfaces end to end, each with its own build.
+    test: "Finalised DYO Flow · Step by Step (stepper)",
+    links: [
+      { label: "Start on the homepage", to: "/final" },
+      { label: "Start on the engagement ring PLP", to: "/final/engagement-rings" },
+      { label: "Start with a diamond (Shop by Stone)", to: "/final/diamonds?journey=diamond" },
+    ],
+  },
+  {
+    test: "Finalised DYO Flow · Accordion",
+    links: [
+      { label: "Start on the homepage", to: "/final-accordion" },
+      { label: "Start on the engagement ring PLP", to: "/final-accordion/engagement-rings" },
+      { label: "Start with a diamond (Shop by Stone)", to: "/final-accordion/diamonds?journey=diamond" },
+    ],
+  },
+  {
+    // Finalised build (after the tests): its own base and build. Each link opens the Diamond PLP in one journey.
+    test: "Finalised DYO · Diamond PLP",
+    links: [
+      { label: "Loose diamond shopping (no steps; Add to Ring, Pendant or Bag)", to: "/dyo/diamonds?journey=loose" },
+      { label: "Start with a diamond (step 1 · Select a Diamond)", to: "/dyo/diamonds?journey=diamond" },
+      { label: "Start with a setting (step 2 · Select a Diamond, ring-total price breakdown)", to: "/dyo/diamonds?journey=setting" },
+      { label: "Color Lab-Grown Diamonds (megamenu link: lab-grown, fancy colors)", to: "/dyo/diamonds?type=lab&color=fancy&journey=diamond&from=nav" },
+      { label: "Homepage (header Diamonds = loose; Engagement Rings › Shop by Stone = start with a diamond)", to: "/dyo/shop" },
+      { label: "Diamond PDP · start with a setting (Price Explained, Select → Finishing Touches)", to: "/dyo/diamond/natural-round-3795?journey=setting" },
+      { label: "Diamond PDP · start with a diamond (step 1, Select → settings)", to: "/dyo/diamond/natural-oval-814?journey=diamond" },
+      { label: "Diamond PDP · loose (Add to Ring / Pendant / Bag)", to: "/dyo/diamond/natural-round-3795?journey=loose" },
+      { label: "Diamond PDP · fancy-color lab-grown", to: "/dyo/diamond/lab-fancy-yellow-oval-0?journey=diamond" },
+    ],
+  },
+  {
     test: "Full-Flow Study · Flow A: Step by Step",
     links: STUDY_PARTS.map((label, i) => ({ label, to: `/study/a/part/${i + 1}` })),
   },

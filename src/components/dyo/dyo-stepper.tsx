@@ -2,7 +2,7 @@ import { Fragment, useState } from "react"
 import { useNavigate } from "react-router"
 import { CaretDownIcon, CheckIcon } from "@phosphor-icons/react"
 import { useNotInTest } from "@/components/prototype/not-in-test"
-import { useFlow } from "@/flow/flow-context"
+import { isFinalBase, useFlow } from "@/flow/flow-context"
 import { FLOW_ROUTES } from "@/flow/flow-paths"
 import { formatPrice } from "@/lib/format"
 import { cn, PAGE_MAX } from "@/lib/utils"
@@ -126,7 +126,10 @@ export function DyoStepper({
   // Full-flow study (Flows A and B): the desktop bar as Figma "Hero Fix" (8265:100777) on every page: no "Design
   // Your Ring" title, the steps as full-width columns split by full-height dividers, small outlined numbers,
   // "Your Setting".
-  const columns = !!flow?.study
+  // The finalised build (/dyo) uses the latest stepper (Figma "Stepper / Flow", 10088:266459): the same desktop bar,
+  // and on mobile the same steps in the open accordion (round outlined numbers, "Setting: $2,225 Remove").
+  const latest = isFinalBase(flow?.base)
+  const columns = !!flow?.study || latest
   const aligned = columns && alignToHero
   const [open, setOpen] = useState(false)
   // Full flow turned stone-first (the setting removed with a stone picked): pages still say which step they

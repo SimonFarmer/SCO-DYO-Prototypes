@@ -32,6 +32,20 @@ export const STUDY_A_BASE = "/study/a"
 export const STUDY_B_BASE = "/study/b"
 
 /**
+ * The finalised DYO build (after the usability tests): the winning variants as one site, built page by page to the
+ * latest designs. Its own base and build, apart from the test prototypes and the studies, which stay as tested.
+ */
+export const DYO_BASE = "/dyo"
+
+/**
+ * The finalised flows, end to end (Figma SCO Drop 3b "DESIGNS" pages, Dec 2026): the refined designs as two complete
+ * flows, the step-by-step (stepper) and the accordion, since neither has been picked yet. Their own bases and builds,
+ * so /dyo (the finalised Diamond PLP and PDP), the studies and the full flows stay as they were.
+ */
+export const FINAL_STEPS_BASE = "/final"
+export const FINAL_ACCORDION_BASE = "/final-accordion"
+
+/**
  * DYO Prototypes Refined (/refined): design refinements tried on a copy of a study flow, so the study itself stays
  * as tested. Sticky preview: Flow B (accordion) with the stone step's image compacted and sticky on phones
  * (Figma 10207:188212). Its own base, config and build; otherwise it behaves exactly as /study/b.
@@ -44,12 +58,20 @@ export const REFINED_ZOOM_LG_BASE = "/refined/sticky-preview-zoom-centred"
 /** DYO Prototypes Refined · PLP Filter & Sort in the mobile bottom nav (Figma 10186:171810). A copy of Flow B. */
 export const REFINED_PLP_BASE = "/refined/plp-filter-nav"
 
-const BASES = [ACCORDION_BASE, STUDY_A_BASE, STUDY_B_BASE, REFINED_STICKY_BASE, REFINED_ZOOM_BASE, REFINED_ZOOM_LG_BASE, REFINED_PLP_BASE, FLOW_BASE] as const
+const BASES = [ACCORDION_BASE, STUDY_A_BASE, STUDY_B_BASE, REFINED_STICKY_BASE, REFINED_ZOOM_BASE, REFINED_ZOOM_LG_BASE, REFINED_PLP_BASE, DYO_BASE, FINAL_ACCORDION_BASE, FINAL_STEPS_BASE, FLOW_BASE] as const
 export type FlowBase = (typeof BASES)[number]
 
 /** The bases that use the accordion step pages. */
 // eslint-disable-next-line react-refresh/only-export-components
-export const isAccordionBase = (base: FlowBase) => base === ACCORDION_BASE || base === STUDY_B_BASE || base === REFINED_STICKY_BASE || base === REFINED_ZOOM_BASE || base === REFINED_ZOOM_LG_BASE || base === REFINED_PLP_BASE
+export const isAccordionBase = (base: FlowBase) => base === ACCORDION_BASE || base === STUDY_B_BASE || base === REFINED_STICKY_BASE || base === REFINED_ZOOM_BASE || base === REFINED_ZOOM_LG_BASE || base === REFINED_PLP_BASE || base === FINAL_ACCORDION_BASE
+
+/** The finalised builds: /dyo (Diamond PLP and PDP) and the two finalised flows, which share its pages and rules. */
+// eslint-disable-next-line react-refresh/only-export-components
+export const isFinalBase = (base: FlowBase | undefined) => base === DYO_BASE || base === FINAL_STEPS_BASE || base === FINAL_ACCORDION_BASE
+
+/** The two finalised end-to-end flows (not /dyo). */
+// eslint-disable-next-line react-refresh/only-export-components
+export const isFinalFlow = (base: FlowBase | undefined) => base === FINAL_STEPS_BASE || base === FINAL_ACCORDION_BASE
 
 /** Study bases: which flow of the A/B study (the refined copies run as the flow they copy). */
 const STUDY_FLOW: Partial<Record<FlowBase, StudyFlow>> = { [STUDY_A_BASE]: "a", [STUDY_B_BASE]: "b", [REFINED_STICKY_BASE]: "b", [REFINED_ZOOM_BASE]: "b", [REFINED_ZOOM_LG_BASE]: "b", [REFINED_PLP_BASE]: "b" }
@@ -74,9 +96,14 @@ export interface FlowConfig {
   t4: "A" | "B"
   /** Breadcrumb (ending in "Design Your Own") on every step */
   crumbs: boolean
+  /**
+   * Finalised flows · Settings PLP hero (Figma "Customizer Hero Options", 10088:251801): A multi-select "Filter by"
+   * tiles with checkboxes and active chips; B guided single-select, a question per tab and a line on each tile.
+   */
+  hero: "A" | "B"
 }
 
-export const FLOW_DEFAULTS: FlowConfig = { t1: "B", t2: "B", t31: "B", t32: "A", t4: "B", crumbs: true }
+export const FLOW_DEFAULTS: FlowConfig = { t1: "B", t2: "B", t31: "B", t32: "A", t4: "B", crumbs: true, hero: "A" }
 
 /**
  * The study's stone preview per flow (Lucid): Flow A carat first (Test 2 A), Flow B size + budget (Test 2 C).
@@ -89,6 +116,9 @@ const BASE_DEFAULTS: Partial<Record<FlowBase, Partial<FlowConfig>>> = {
   [REFINED_ZOOM_BASE]: { t2: "C" },
   [REFINED_ZOOM_LG_BASE]: { t2: "C" },
   [REFINED_PLP_BASE]: { t2: "C" },
+  // The finalised flows are budget-led (Figma "Budget-led Diamond Preview"): Test 2 C, Size + Budget.
+  [FINAL_STEPS_BASE]: { t2: "C" },
+  [FINAL_ACCORDION_BASE]: { t2: "C" },
 }
 const defaultsFor = (base: FlowBase): FlowConfig => ({ ...FLOW_DEFAULTS, ...BASE_DEFAULTS[base] })
 
@@ -98,6 +128,7 @@ const ALLOWED: Record<Exclude<keyof FlowConfig, "crumbs">, readonly string[]> = 
   t31: ["A", "B"],
   t32: ["A", "B"],
   t4: ["A", "B"],
+  hero: ["A", "B"],
 }
 
 /** Session key for a flow's config (/flow keeps its original key). */
@@ -224,10 +255,21 @@ const toFlowPathIn = (base: FlowBase) => (to: string) => {
  * route inside a flow. In a flow they open the flow's own Diamonds PLP on that shape instead (`from=nav`: the shape
  * alone, none of the stone step's size or budget). Null for any other link.
  */
-const flowGlpLink = (to: string) => {
+const flowGlpLink = (to: string, base: FlowBase) => {
   const url = new URL(to, "http://prototype")
   if (url.pathname !== GLP_PATH) return null
   const shape = url.searchParams.get("shape")
+  if (isFinalBase(base)) {
+    // The finalised build keeps the link's stone type and color, and says which journey it starts: Shop by Stone
+    // (start=stone) designs a ring starting with the diamond; the header's Diamonds is loose diamond shopping.
+    const q = new URLSearchParams({ type: url.searchParams.get("type") ?? "natural" })
+    if (shape) q.set("shape", shape)
+    const color = url.searchParams.get("color")
+    if (color) q.set("color", color)
+    q.set("journey", url.searchParams.get("journey") ?? (url.searchParams.get("start") === "stone" ? "diamond" : "loose"))
+    q.set("from", "nav")
+    return `/diamonds?${q}`
+  }
   return `/diamonds?type=natural${shape ? `&shape=${encodeURIComponent(shape)}` : ""}&from=nav`
 }
 
@@ -309,7 +351,8 @@ export function FlowLayout({ base = FLOW_BASE }: { base?: FlowBase }) {
   const inBuild = BUILD_PAGES.test(page)
   // Full-flow study: only a build with a choice in it (a selected setting or a picked stone) has a customization to
   // lose, so an empty one (part 1 browsing Shop by Stone) leaves without the warning. The other flows always warn.
-  const customized = !studyFlow || chosen.setting || hasStone
+  // The finalised build too: loose diamond shopping has nothing to lose.
+  const customized = !(studyFlow || isFinalBase(base)) || chosen.setting || hasStone
   const leave = useCallback(
     (to: string) => {
       // Shop by Stone stays in the build (the stone step's own catalog), so no exit warning and nothing is reset:
@@ -320,11 +363,11 @@ export function FlowLayout({ base = FLOW_BASE }: { base?: FlowBase }) {
         const shape = shopByStoneShape(to)
         if (shape) return go(`${PLP_PATH}?shape=${encodeURIComponent(shape)}`)
       }
-      const glp = flowGlpLink(to)
+      const glp = flowGlpLink(to, base)
       if (glp) return go(glp)
       return inBuild && customized ? setPending(toFlowPath(to)) : go(to)
     },
-    [inBuild, customized, go, toFlowPath, studyFlow, part],
+    [inBuild, customized, go, toFlowPath, studyFlow, part, base],
   )
 
   /**
@@ -435,7 +478,7 @@ export function FlowLayout({ base = FLOW_BASE }: { base?: FlowBase }) {
   return (
     <FlowContext.Provider value={value}>
       <Outlet />
-      <FlowExitModal open={pending !== null} onCancel={() => setPending(null)} onLeave={leaveNow} onSaveAndLeave={saveAndLeave} />
+      <FlowExitModal open={pending !== null} onCancel={() => setPending(null)} onLeave={leaveNow} onSaveAndLeave={saveAndLeave} final={isFinalFlow(base)} />
       {studyFlow && (
         <>
           <TaskEndModal end={ended} onClose={() => setEnded(null)} />

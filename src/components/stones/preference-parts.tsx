@@ -104,6 +104,7 @@ function Swatch({
   label,
   onClick,
   disabled,
+  note,
   children,
 }: {
   on: boolean
@@ -111,6 +112,8 @@ function Swatch({
   onClick: () => void
   /** Not offered (e.g. a shape a gemstone doesn't come in): crossed out, as on shaneco.com */
   disabled?: boolean
+  /** Why it's disabled (the tooltip), e.g. "Pear isn't available for the Ella Cathedral setting" */
+  note?: string
   children: ReactNode
 }) {
   return (
@@ -118,8 +121,8 @@ function Swatch({
       type="button"
       role="radio"
       aria-checked={on}
-      aria-label={disabled ? `${label} (not available)` : label}
-      title={disabled ? `${label} isn’t available for this stone` : label}
+      aria-label={disabled ? `${label} (${note ?? "not available"})` : label}
+      title={disabled ? (note ?? `${label} isn’t available for this stone`) : label}
       onClick={onClick}
       disabled={disabled}
       className={cn(
@@ -141,11 +144,17 @@ export function ShapeSelector({
   offered,
   title = "Select your Shape",
   shapes,
+  unavailable,
 }: {
   value: string
   onChange: (id: string) => void
   /** Shapes this stone comes in; others are crossed out (gemstones) */
   offered?: string[]
+  /**
+   * Finalised flows (Figma "Incompatible Shapes", 10296:110428): the shapes the setting doesn't take, crossed out in
+   * place with this tooltip, e.g. (label) => `${label} isn't available for the Ella Cathedral setting`.
+   */
+  unavailable?: { shapes: string[]; note: (label: string) => string }
   /** Section title (Test 1 G: "Preview a Stone Shape") */
   title?: string
   /** Only these shapes, e.g. the ones a setting comes in (Test 1 G); default every shape */
@@ -173,7 +182,14 @@ export function ShapeSelector({
       <ConfigHeader title={title} aside={{ label: "Preview Shape", value: stoneShape(value).label }} />
       <div ref={rowRef} className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Shape">
         {shown.map((s) => (
-          <Swatch key={s.id} on={s.id === value} label={s.label} onClick={() => onChange(s.id)} disabled={offered ? !offered.includes(s.id) : false}>
+          <Swatch
+            key={s.id}
+            on={s.id === value}
+            label={s.label}
+            onClick={() => onChange(s.id)}
+            disabled={(offered ? !offered.includes(s.id) : false) || !!unavailable?.shapes.includes(s.id)}
+            note={unavailable?.shapes.includes(s.id) ? unavailable.note(s.label) : undefined}
+          >
             <img src={s.icon} alt="" className={s.id === value ? "size-7.5" : "size-7"} />
           </Swatch>
         ))}
@@ -318,6 +334,7 @@ export function BudgetLine({
   onChange,
   band,
   projection,
+  fields = false,
 }: {
   scale: number[]
   lo: number
@@ -327,6 +344,8 @@ export function BudgetLine({
   band?: { lo: number; hi: number } | null
   /** Size + Budget over budget: the cheapest ring at the chosen size, projected past the top handle */
   projection?: number | null
+  /** Finalised flows: the min/max fields replace the price tags under the handles (BudgetFields), but the projection keeps its tag */
+  fields?: boolean
 }) {
   const last = scale.length - 1
   const clampToScale = (v: number) => Math.min(scale[last], Math.max(scale[0], v))
@@ -380,6 +399,21 @@ export function BudgetLine({
           </>
         )}
       </Slider>
+      {fields ? (
+        <>
+          {/* The over-budget projection keeps its red tag under its tick; the handles' values are in the fields. */}
+          <div className="relative mx-2 mt-1.5 h-3" aria-hidden>
+            {projection && projPct !== null && (
+              <span className={cn(TAG, "-translate-x-1/2 text-tertiary")} style={{ left: `${projPct}%` }}>
+                {formatPrice(projection)}
+              </span>
+            )}
+          </div>
+          <div className="mt-3">
+            <BudgetFields scale={scale} lo={lo} hi={hi} onChange={onChange} />
+          </div>
+        </>
+      ) : (
       <div className="px-2">
         <PriceTags
           a={formatPrice(lo)}
@@ -390,6 +424,86 @@ export function BudgetLine({
           extra={projection && projPct !== null ? { text: formatPrice(projection), x: projPct, className: "text-tertiary" } : null}
         />
       </div>
+      )}
+    </div>
+  )
+}
+
+/**
+ * Budget fields (finalised flows, Figma "Budget Fields", 10309:16016): min and max inputs under the budget slider, always
+ * showing the handles' values. Typing a value and pressing Enter (or leaving the field) snaps it to the slider's steps
+ * and moves the handle; the two stay at least BUDGET_GAP steps apart. A value outside the scale shows an error and the
+ * slider keeps its last valid range until it's fixed.
+ */
+export function BudgetFields({ scale, lo, hi, onChange }: { scale: number[]; lo: number; hi: number; onChange: (lo: number, hi: number) => void }) {
+  const last = scale.length - 1
+  const gap = Math.min(BUDGET_GAP, last)
+  const [draft, setDraft] = useState<{ which: "lo" | "hi"; text: string } | null>(null)
+  const [error, setError] = useState<{ which: "lo" | "hi"; text: string } | null>(null)
+  const commit = (which: "lo" | "hi", text: string) => {
+    setDraft(null)
+    const n = Number(text.replace(/[^0-9.]/g, ""))
+    if (!text.trim() || !Number.isFinite(n)) return setError(null)
+    if (n < scale[0]) return setError({ which, text: `Minimum budget is ${formatPrice(scale[0])}` })
+    if (n > scale[last]) return setError({ which, text: `Maximum budget is ${formatPrice(scale[last])}` })
+    setError(null)
+    let i = scaleIndex(scale, which === "lo" ? n : lo)
+    let j = scaleIndex(scale, which === "hi" ? n : hi)
+    // Keep the gap by moving the other value.
+    if (j - i < gap) {
+      if (which === "lo") {
+        j = Math.min(last, i + gap)
+        i = Math.min(i, j - gap)
+      } else {
+        i = Math.max(0, j - gap)
+        j = Math.max(j, i + gap)
+      }
+    }
+    onChange(scale[i], scale[j])
+  }
+  const field = (which: "lo" | "hi", value: number, label: string) => {
+    const editing = draft?.which === which
+    return (
+      <label className="flex min-w-0 flex-1 flex-col gap-1">
+        <span className="sr-only">{label}</span>
+        <input
+          inputMode="numeric"
+          value={editing ? draft.text : formatPrice(value)}
+          onFocus={(e) => {
+            setDraft({ which, text: String(value) })
+            requestAnimationFrame(() => e.target.select())
+          }}
+          onChange={(e) => setDraft({ which, text: e.target.value.replace(/[^0-9]/g, "") })}
+          onBlur={(e) => commit(which, e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") (e.target as HTMLInputElement).blur()
+            if (e.key === "Escape") {
+              setDraft(null)
+              ;(e.target as HTMLInputElement).blur()
+            }
+          }}
+          aria-invalid={error?.which === which}
+          className={cn(
+            "h-10 w-full border bg-background px-3 text-sm leading-5 font-medium text-primary outline-none focus-visible:border-primary",
+            error?.which === which ? "border-destructive" : "border-input",
+            which === "hi" && "text-right",
+          )}
+        />
+      </label>
+    )
+  }
+  return (
+    <div className="flex flex-col gap-1.5">
+      <div className="flex items-center gap-3">
+        {field("lo", lo, "Minimum ring budget")}
+        <span aria-hidden className="h-px w-3 shrink-0 bg-input" />
+        {field("hi", hi, "Maximum ring budget")}
+      </div>
+      {error && (
+        <p role="alert" className={cn("text-xs leading-4 text-destructive", error.which === "hi" && "text-right")}>
+          {error.text}
+        </p>
+      )}
     </div>
   )
 }

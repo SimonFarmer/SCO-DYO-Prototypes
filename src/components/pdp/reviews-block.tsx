@@ -22,7 +22,7 @@ import { useNotInTest } from "@/components/prototype/not-in-test"
 
 const PAGE_SIZE = 3
 
-function Stars({ rating, className }: { rating: number; className?: string }) {
+export function Stars({ rating, className }: { rating: number; className?: string }) {
   return (
     <div className={cn("flex items-center gap-0.5", className)} role="img" aria-label={`${rating} out of 5 stars`}>
       {Array.from({ length: 5 }, (_, i) => (
@@ -34,6 +34,28 @@ function Stars({ rating, className }: { rating: number; className?: string }) {
         />
       ))}
     </div>
+  )
+}
+
+/**
+ * Rating line under the buy form's description (finalised flows, Figma "Product Overview"): five stars, the average
+ * and the count from the same reviews as the Reviews Block, linking down to it.
+ */
+export function RatingLine() {
+  const total = SETTING_REVIEWS.length
+  const average = SETTING_REVIEWS.reduce((sum, r) => sum + r.rating, 0) / total
+  return (
+    <a
+      href="#reviews"
+      onClick={(e) => {
+        e.preventDefault()
+        document.getElementById("reviews")?.scrollIntoView({ behavior: "smooth" })
+      }}
+      className="flex w-fit items-center gap-2 text-xs leading-4 font-medium text-muted-foreground hover:text-primary"
+    >
+      <Stars rating={average} className="[&_img]:size-3.5" />
+      {average.toFixed(1)} ({total})
+    </a>
   )
 }
 
@@ -564,7 +586,7 @@ function NoReviews() {
 /** Reviews + Q&A. `empty` shows the no-reviews state used on the Diamond PDP. */
 export function ReviewsBlock({ empty = false }: { empty?: boolean }) {
   return (
-    <section className="flex flex-col gap-14 bg-background px-page py-14">
+    <section id="reviews" className="flex scroll-mt-(--header-offset) flex-col gap-14 bg-background px-page py-14">
       <div className="flex w-full max-w-5xl flex-col gap-8">
         <h2 className="type-h3 font-medium text-primary">Reviews</h2>
         {empty ? (

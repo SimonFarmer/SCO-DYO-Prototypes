@@ -9,6 +9,7 @@ import {
   useFinishingOverlays,
 } from "@/components/dyo/finishing-sections"
 import { FlowProductGallery } from "@/flow/flow-product-gallery"
+import { RingSummary } from "@/components/dyo/ring-summary"
 import { DyoAssurances, MetalSelector } from "@/components/pdp/setting-buy-form"
 import { SettingGallery } from "@/components/pdp/setting-gallery"
 import { StonePreviewMenu } from "@/components/pdp/stone-preview-menu"
@@ -24,12 +25,12 @@ import { SHAPES } from "@/data/plp"
 import { flowMetalFor, flowSettingFor } from "@/data/flow-settings"
 import { galleryFor } from "@/data/products"
 import { formatSize, shapesFor, stoneShape, stoneTitle, stoneType, toQuickviewDiamond, type StonePick } from "@/data/stones"
-import { useFlow } from "@/flow/flow-context"
+import { isFinalFlow, useFlow } from "@/flow/flow-context"
 import { MobileGalleryBar } from "@/flow/mobile-gallery-bar"
 import { FLOW_CRUMBS, FLOW_ROUTES } from "@/flow/flow-paths"
 import { useFlowRingGallery } from "@/flow/ring-images"
 import { FlowStoneGallery } from "@/flow/stone/flow-stone-gallery"
-import { BudgetSection, overBudget, SizeSection, stoneName } from "@/flow/stone/preferences-page"
+import { BudgetSection, overBudget, SizeSection, settingUnavailable, stoneName } from "@/flow/stone/preferences-page"
 import { Basis, picksHeading } from "@/flow/stone/recommendations-page"
 import { firstStoneQuery, flowStonePath, effectiveShape, useFlowStonePrefs } from "@/flow/stone/simulator"
 import { useFlowSelectDiamond } from "@/flow/stone/use-flow-stone"
@@ -95,6 +96,7 @@ function AccordionFrame({
           <div
             ref={galleryRef}
             className={cn(
+              "min-w-0",
               !galleryFull && "transition-[top] duration-300 ease-out lg:sticky lg:top-(--header-offset) lg:self-start lg:pb-8",
               stickyGallery &&
                 "max-lg:sticky max-lg:top-(--header-offset) max-lg:z-20 max-lg:mb-[var(--stage-shrink,0px)] max-lg:transition-[top,box-shadow]",
@@ -223,10 +225,14 @@ export function AccordionSetting() {
   const { carat } = setting.previewStone
   const shapeLabel = SHAPES.find((s) => s.id === previewShape)?.label ?? setting.previewStone.shape
   const media = galleryFor(setting, metal, previewShape)
+  // Finalised accordion, starting with a stone (Figma 10260:113509): the gallery says it's the shopper's own stone.
+  const yourStone = isFinalFlow(flow?.base) && stoneFirst && previewShape === stone.shape.toLowerCase()
+  const previewLabel = yourStone ? `Your Stone: ${shapeLabel} ∙ ${stone.carat} ct` : `Previewing: ${shapeLabel} ∙ ${carat.toFixed(2)} ct`
   const total = formatPrice(built.price + (stoneFirst ? stone.price : 0))
   // Full-flow study: the stone shape preview is a "Preview a Stone Shape" selector in the panel (as Test 1 G), every
   // shape the setting takes, instead of the gallery's dropdown. On phones a pick glides back up to the new preview.
-  const shapeInForm = flow?.study != null
+  // The finalised accordion too (Figma 10260:113197: "Preview a Stone Shape" inside the Setting step).
+  const shapeInForm = flow?.study != null || isFinalFlow(flow?.base)
   const previewShapeInForm = (next: string) => {
     if (next === previewShape) return
     setPreviewShape(next)
@@ -250,12 +256,12 @@ export function AccordionSetting() {
           image={media[0]?.src ?? ""}
           imageAlt={media[0]?.alt ?? setting.name}
           title={setting.name}
-          specs={[built.metal, `Previewing: ${shapeLabel} ∙ ${carat.toFixed(2)} ct`]}
+          specs={[built.metal, previewLabel]}
         >
           <SettingGallery
             key={metal}
             media={media}
-            previewLabel={`Previewing: ${shapeLabel} ∙ ${carat.toFixed(2)} ct`}
+            previewLabel={previewLabel}
             // The full-flow study previews the shape in the panel instead (below the metal).
             previewMenu={
               shapeInForm ? undefined : (
@@ -263,6 +269,7 @@ export function AccordionSetting() {
               )
             }
             previewShape={previewShape}
+            mobileNav={isFinalFlow(flow?.base) ? "scroll" : undefined}
           />
         </MobileGalleryBar>
       }
@@ -325,7 +332,8 @@ export function AccordionStone({ stickyPreview = false, zoomPreview }: { stickyP
   const navigate = useNavigate()
   const recommendations = useLocation().pathname.endsWith("/recommendations")
   const selectDiamond = useFlowSelectDiamond()
-  const { variant, prefs, sim, update, setSize, matching, prices, picks: flowPicks, matchedBy, href, setting } = useFlowStonePrefs()
+  const { variant, prefs, sim, update, setSize, matching, prices, picks: flowPicks, matchedBy, href, setting, settingShapes } = useFlowStonePrefs()
+  const final = isFinalFlow(flow?.base)
   const viewAll = useStudyViewAll()
   const stoneTypes = useFlowStoneTypes()
   const { shopBy } = variant
@@ -336,7 +344,7 @@ export function AccordionStone({ stickyPreview = false, zoomPreview }: { stickyP
   const stonePrice = prices ? range(prices.stone.lo, prices.stone.hi) : "—"
   const total = prices ? range(prices.ring.lo, prices.ring.hi) : "—"
   const size = <SizeSection sim={sim} setSize={setSize} shopBy={shopBy} />
-  const budget = <BudgetSection sim={sim} update={update} interactive={shopBy !== "size"} withBand={shopBy === "size"} />
+  const budget = <BudgetSection sim={sim} update={update} interactive={shopBy !== "size"} withBand={shopBy === "size"} final={final} />
   const shapeLabel = stoneShape(effectiveShape(prefs)).label
 
   // Matched as View All is (size and budget together where they meet: simulator matchMode).
@@ -351,7 +359,8 @@ export function AccordionStone({ stickyPreview = false, zoomPreview }: { stickyP
 
   // The full-flow study shows the recommendations in the stone step itself, as stacked tiles (the step-by-step
   // flow's page, Test 2's tiles) rather than in the drawer. The first pick starts selected, as on that page.
-  const inline = flow?.study != null
+  // The finalised accordion as well (Figma 10286:27549: the picks replace the preferences inside the Stone step).
+  const inline = flow?.study != null || isFinalFlow(flow?.base)
   const [chosenKind, setChosenKind] = useState<StonePick["kind"] | null>(null)
   const [wasRecs, setWasRecs] = useState(recommendations)
   if (wasRecs !== recommendations) {
@@ -384,6 +393,10 @@ export function AccordionStone({ stickyPreview = false, zoomPreview }: { stickyP
                 desc: (
                   <>
                     {stoneName(prefs, sim.scope.shape)} (<span className="font-semibold">{formatSize(sim.size, sim.sizes.unit)} ±</span>)
+                    {/* Finalised accordion over budget: the note sits right under the stone line (Figma 10301:4740090). */}
+                    {final && sim.overBy !== null && (
+                      <span className="mt-1 block text-tertiary">Selection is +{formatPrice(sim.overBy)} above your budget</span>
+                    )}
                   </>
                 ),
                 value: stonePrice,
@@ -420,7 +433,12 @@ export function AccordionStone({ stickyPreview = false, zoomPreview }: { stickyP
               <>
                 {/* Natural diamonds, plus lab-grown in the study; the rest show "not part of this test". */}
                 <StoneTypeToggle fullNames={stoneTypes.fullNames} value={prefs.type} onChange={(type) => (stoneTypes.carries(type) ? update({ type }) : stoneTypes.notCarried())} />
-                <ShapeSelector value={sim.scope.shape} onChange={(shape) => update({ shape })} offered={shapesFor(prefs.type, prefs.gem)} />
+                <ShapeSelector
+                  value={sim.scope.shape}
+                  onChange={(shape) => update({ shape })}
+                  offered={shapesFor(prefs.type, prefs.gem)}
+                  unavailable={final ? settingUnavailable(settingShapes, setting.name) : undefined}
+                />
                 {shopBy === "size" ? (
                   <>
                     {size}
@@ -534,7 +552,12 @@ function useStep3Gallery() {
 
 /** Finishing Touches (Lucid "Step 3 – Finishing Touches: personalize & size"): Test 4 B's sections in the panel. */
 export function AccordionFinish() {
+  const flow = useFlow()
+  // Finalised accordion (Figma "Finishing Touches" accordion, 10298:345847): personalization, the wedding band and the
+  // ring size, then the ring summary and Add to Cart in the step; no separate review.
+  const final = isFinalFlow(flow?.base)
   const go = useGo()
+  const addToBag = useStudyAddToBag(() => go(FLOW_ROUTES.added))
   const notInTest = useNotInTest()
   const { open, sheets } = useFinishingOverlays(null)
   const { ringSize } = useRingBuild()
@@ -549,8 +572,38 @@ export function AccordionFinish() {
       document.getElementById("ring-size")?.scrollIntoView({ behavior: "smooth", block: "start" })
       return
     }
-    go(FLOW_ROUTES.review)
+    if (final) addToBag()
+    else go(FLOW_ROUTES.review)
   }
+
+  if (final)
+    return (
+      <AccordionFrame
+        gallery={<div className="lg:-mt-2"><FlowProductGallery images={gallery} /></div>}
+        panel={
+          <div className="flex flex-col gap-6">
+            <BuildPanel current="finishing" ringTotal={total} lines={lines} total={total}>
+              <PersonalizeSection onOpen={open} />
+              <WeddingBandSection onOpen={open} />
+              <RingSizeSection id="ring-size" onOpen={open} error={sizeError} />
+              <section aria-label="Ring summary" className="border-t border-muted pt-8">
+                <RingSummary onEditCrown={() => open("crown")} onEditEngraving={() => open("engraving")} />
+              </section>
+              <div className="flex flex-col gap-2">
+                <Button className="w-full" onClick={proceed}>
+                  Add to Cart
+                </Button>
+                <SaveAndHint />
+              </div>
+            </BuildPanel>
+            <DyoAssurances />
+            <DyoDeliveryOptions />
+            <ChatLink />
+            {sheets}
+          </div>
+        }
+      />
+    )
 
   return (
     <AccordionFrame

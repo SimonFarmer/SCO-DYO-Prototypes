@@ -8,14 +8,14 @@ import {
   type Icon,
 } from "@phosphor-icons/react"
 import { useEffect, useRef, useState } from "react"
-import { useFlow, useMenuNavigation, useSiteNavigate } from "@/flow/flow-context"
+import { isFinalBase, useFlow, useMenuNavigation, useSiteNavigate } from "@/flow/flow-context"
 import { useNotInTest } from "@/components/prototype/not-in-test"
 import { MegaMenu } from "@/components/site/mega-menu"
 import { useStickyOnIntent } from "@/components/site/use-sticky-on-intent"
 import { useIsDesktop } from "@/lib/hooks"
 import { cn, PAGE_MAX } from "@/lib/utils"
 
-import { NAV_LEVEL_1, PLP_PATH, STORE } from "@/data/plp"
+import { GLP_PATH, NAV_LEVEL_1, PLP_PATH, STORE } from "@/data/plp"
 
 function Logo({ withTagline = false }: { withTagline?: boolean }) {
   return (
@@ -170,6 +170,11 @@ export function SiteHeader({
                   onFocus={live ? openMenu : undefined}
                   onClick={() => {
                     if (menuLocked) return notInTest("Site navigation", "task")
+                    // Finalised build: Diamonds is loose diamond shopping (the Diamond PLP with no DYO steps).
+                    if (isFinalBase(flow?.base) && item === "Diamonds") {
+                      setMenuOpen(false)
+                      return siteNavigate(`${GLP_PATH}?journey=loose`)
+                    }
                     if (!live) return notInTest(navigation ? item : "Site navigation")
                     setMenuOpen(false)
                     siteNavigate(PLP_PATH)

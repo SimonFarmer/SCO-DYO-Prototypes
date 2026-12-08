@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode } from "react"
 import { useLocation, useNavigate } from "react-router"
-import { CaretDownIcon, CaretUpIcon } from "@phosphor-icons/react"
+import { CaretDownIcon, CaretUpIcon, CheckIcon } from "@phosphor-icons/react"
 import { PriceExplainedPopover } from "@/components/shared/price-explained-popover"
 import { CompactSections, SlideNote } from "@/components/stones/preference-parts"
-import { useFlow } from "@/flow/flow-context"
+import { isFinalFlow, useFlow } from "@/flow/flow-context"
 import { formatPrice } from "@/lib/format"
 import { cn } from "@/lib/utils"
 import { useRingBuild } from "@/state/ring-build"
@@ -85,7 +85,26 @@ export function PriceBox({ lines, total, className }: { lines: PriceLine[]; tota
 }
 
 /** Numbered circle: the open step's is drawn heavier (Figma 7549:387038). */
-function StepNumber({ n, open }: { n: number; open: boolean }) {
+function StepNumber({ n, open, final, done }: { n: number; open: boolean; final?: boolean; done?: boolean }) {
+  // Finalised flows (Figma "Accordion Layout", 10260:113197): the open step's number is filled; a finished step's is
+  // outlined with a small tick badge, as the stepper's.
+  if (final)
+    return (
+      <span
+        aria-hidden
+        className={cn(
+          "relative flex size-6 shrink-0 items-center justify-center rounded-full text-xxs leading-3 font-semibold text-primary",
+          open ? "bg-primary text-primary-foreground" : "border border-input",
+        )}
+      >
+        {n}
+        {done && !open && (
+          <span className="absolute -right-0.5 -bottom-0.5 flex size-2.5 items-center justify-center rounded-full bg-primary text-primary-foreground">
+            <CheckIcon className="size-1.5" weight="bold" />
+          </span>
+        )}
+      </span>
+    )
   return (
     <span
       aria-hidden
@@ -238,6 +257,58 @@ function StudyStepRow({
 }
 
 /**
+ * Finalised flows' step row (Figma 10260:113197): number, name and what the step does; once there's a choice, its
+ * line with the price on the right; a finished step (and the open setting) has "Change" over its price. No caret.
+ */
+function FinalStepRow({
+  n,
+  name,
+  summary,
+  choice,
+  price,
+  over,
+  open,
+  done,
+  onChange,
+}: {
+  n: number
+  name: string
+  summary: ReactNode
+  choice?: ReactNode
+  price?: string
+  over?: boolean
+  open: boolean
+  done: boolean
+  onChange?: () => void
+}) {
+  return (
+    <div className="flex items-start gap-3 text-left">
+      <StepNumber n={n} open={open} done={done} final />
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <div className="flex items-start gap-4">
+          <span className="min-w-0 flex-1 text-sm leading-5 font-semibold text-primary">{name}</span>
+          {onChange && (
+            <button type="button" onClick={onChange} aria-label={`Change ${name.toLowerCase()}`} className="shrink-0 cursor-pointer type-label-xs text-primary underline underline-offset-2">
+              Change
+            </button>
+          )}
+        </div>
+        <div className="flex items-start gap-4 text-xs leading-4 font-medium text-muted-foreground">
+          <span className="min-w-0 flex-1">{summary}</span>
+          {price && !choice && <span className="shrink-0 font-semibold text-primary">{price}</span>}
+        </div>
+        {choice && (
+          <div className="flex items-start gap-4 text-xs leading-4 font-medium text-muted-foreground">
+            <span className="min-w-0 flex-1">{choice}</span>
+            {price && <span className={cn("shrink-0 font-semibold whitespace-nowrap", over ? "text-tertiary" : "text-primary")}>{price}</span>}
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
+
+/**
  * The panel. `current` is the open step ("review" = every step finished and closed); `children` is the open
  * step's content; `lines` and `total` fill the price box (and the "Price explained" popover); `ringTotal` is the
  * header's figure; `footer` follows the price box (the review's actions).
@@ -261,6 +332,7 @@ export function BuildPanel({
   footer?: ReactNode
 }) {
   const flow = useFlow()
+  const final = isFinalFlow(flow?.base)
   const navigate = useNavigate()
   // The recommendations modal opens over the stone step: same step, so no scroll or re-animation behind it.
   const pathname = useLocation().pathname.replace(/\/recommendations$/, "")
@@ -388,7 +460,50 @@ export function BuildPanel({
                 className="border-b border-muted first:border-t"
                 aria-current={open ? "step" : undefined}
               >
-                {open ? (
+                {final ? (
+                  (() => {
+                    const line = lines.find((l) => l.label.toLowerCase() === s.key)
+                    // The setting step says what the shopper picked; the stone step, what they're previewing or chose.
+                    const finalSummary = s.key === "setting" ? summaries.setting : s.key === "stone" ? (done ? summaries.stone : "Tell us what you're looking for and we'll recommend stones") : "Size, personalize & review"
+                    const choice = s.key === "stone" && open ? line?.desc : undefined
+                    const change = done && flow ? () => reopen(s.key) : open && s.key === "setting" && flow ? () => flow.removeStep("setting") : undefined
+                    const row = (
+                      <FinalStepRow
+                        n={s.n}
+                        name={s.name}
+                        summary={finalSummary}
+                        choice={choice}
+                        price={s.key !== "finishing" && (done || open) ? line?.value : undefined}
+                        over={open && line?.over}
+                        open={open}
+                        done={done}
+                        onChange={change}
+                      />
+                    )
+                    return open ? (
+                      <div className="flex flex-col pb-5">
+                        <div
+                          ref={headRef}
+                          className={cn(
+                            // Pinned on desktop; phones have the sticky preview bar at the top instead.
+                            "-mx-margin bg-background px-margin py-4 lg:sticky lg:top-(--header-offset) lg:z-10 lg:-mx-2 lg:px-2 lg:transition-[top,box-shadow] lg:duration-300 lg:ease-out",
+                            stuck && "lg:shadow-2xs",
+                          )}
+                        >
+                          {row}
+                        </div>
+                        <div
+                          key={pathname}
+                          className="flex flex-col gap-8 pt-2 lg:pl-9 animate-in fade-in slide-in-from-top-2 duration-300 ease-out motion-reduce:animate-none"
+                        >
+                          <CompactSections.Provider value={true}>{children}</CompactSections.Provider>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="py-4">{row}</div>
+                    )
+                  })()
+                ) : open ? (
                   <div className="flex flex-col pb-4">
                     {/* Desktop: the open step's row stays pinned under the site header while its content scrolls past,
                         until the step ends; a hairline shadow shows once it is stuck. Phones: it scrolls with the page
@@ -440,7 +555,15 @@ export function BuildPanel({
             )
           })}
         </ol>
-        {study ? (
+        {final ? (
+          // Finalised flows: one Ring Total row under the steps (Figma 10260:113197); step 3 ends on the ring summary.
+          current === "setting" || current === "stone" ? (
+            <div className="flex items-baseline justify-between gap-4 border-t border-primary pt-4 text-primary" aria-live="polite">
+              <p className="text-base leading-6 font-semibold">Ring Total:</p>
+              <p className="text-base leading-6 font-semibold whitespace-nowrap">{ringTotal}</p>
+            </div>
+          ) : null
+        ) : study ? (
           // The steps' prices sum here (Figma direction for the study: no separate price box).
           <div className="flex flex-col gap-4 text-primary" aria-live="polite">
             <div className="h-px bg-primary" />

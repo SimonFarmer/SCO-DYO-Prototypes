@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { useNavigate } from "react-router"
 import { CaretLeftIcon } from "@phosphor-icons/react"
 import { SectionDivider, StepIntro } from "@/components/dyo/finishing-sections"
@@ -7,7 +7,8 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { DiamondQuickview } from "@/components/diamond/diamond-quickview"
 import { formatSize, gemById, stoneImage, stoneShape, stoneSpecs, stoneTitle, stoneType, toQuickviewDiamond, type SpecKey, type StonePick, type StoneTypeId } from "@/data/stones"
 import { formatPrice } from "@/lib/format"
-import { useFlow, useStepNumber } from "@/flow/flow-context"
+import { isFinalFlow, useFlow, useStepNumber } from "@/flow/flow-context"
+import { PriceExplained } from "@/components/stones/preference-parts"
 import { FLOW_ROUTES } from "@/flow/flow-paths"
 import { cn } from "@/lib/utils"
 import { useStudyViewAll } from "@/flow/study/study"
@@ -92,11 +93,14 @@ export function PickTile({
   onSelect,
   onDetails,
   headline,
+  withTotal = false,
 }: {
   pick: StonePick
   selected: boolean
   onSelect: () => void
   onDetails: () => void
+  /** Finalised accordion (Figma 10286:27549): a Ring Total line under the stone-only price. */
+  withTotal?: boolean
   /**
    * The accordion flow's tile (Figma 8224:180625, as Test 2's 8212:97435): this headline over the stone, plain 4Cs,
    * a 72px photo and "STONE ONLY" price, no ring total. Without it, the /flow tile as before.
@@ -105,7 +109,18 @@ export function PickTile({
 }) {
   const { setting: SETTING } = useRingBuild()
   const img = stoneImage(pick.stone)
-  if (headline) return <HeadlineTile pick={pick} selected={selected} onSelect={onSelect} onDetails={onDetails} headline={headline} img={img} />
+  if (headline)
+    return (
+      <HeadlineTile
+        pick={pick}
+        selected={selected}
+        onSelect={onSelect}
+        onDetails={onDetails}
+        headline={headline}
+        img={img}
+        ringTotal={withTotal ? SETTING.price + pick.stone.price : undefined}
+      />
+    )
   return (
     <div
       onClick={onSelect}
@@ -160,6 +175,7 @@ function HeadlineTile({
   onDetails,
   headline,
   img,
+  ringTotal,
 }: {
   pick: StonePick
   selected: boolean
@@ -167,7 +183,26 @@ function HeadlineTile({
   onDetails: () => void
   headline: string
   img: ReturnType<typeof stoneImage>
+  ringTotal?: number
 }) {
+  const details = (
+    <button
+      type="button"
+      onClick={(e) => {
+        e.stopPropagation()
+        onDetails()
+      }}
+      className="shrink-0 cursor-pointer type-label-xs underline"
+    >
+      View details
+    </button>
+  )
+  const priceLine = (label: string, value: number) => (
+    <p className="flex items-baseline gap-2 whitespace-nowrap">
+      <span className="text-xxs leading-3 tracking-[1px] uppercase">{label}</span>
+      <span className="text-sm leading-5 font-semibold">{formatPrice(value)}</span>
+    </p>
+  )
   return (
     <div
       onClick={onSelect}
@@ -193,22 +228,21 @@ function HeadlineTile({
       <div className="col-span-2 md:col-span-1 md:col-start-2">
         <SpecStrip pick={pick} plain />
       </div>
-      <div className="col-span-2 flex items-baseline justify-between gap-3 text-primary md:col-span-1 md:col-start-2">
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation()
-            onDetails()
-          }}
-          className="shrink-0 cursor-pointer type-label-xs underline"
-        >
-          View details
-        </button>
-        <p className="flex items-baseline gap-2 whitespace-nowrap">
-          <span className="text-xxs leading-3 tracking-[1px] uppercase">Stone only</span>
-          <span className="text-sm leading-5 font-semibold">{formatPrice(pick.stone.price)}</span>
-        </p>
-      </div>
+      {ringTotal !== undefined ? (
+        // Stone only over Ring Total, right-aligned; View details level with the total.
+        <div className="col-span-2 flex flex-col items-end gap-1 text-primary md:col-span-1 md:col-start-2">
+          {priceLine("Stone only", pick.stone.price)}
+          <div className="flex w-full items-baseline justify-between gap-3">
+            {details}
+            {priceLine("Ring total", ringTotal)}
+          </div>
+        </div>
+      ) : (
+        <div className="col-span-2 flex items-baseline justify-between gap-3 text-primary md:col-span-1 md:col-start-2">
+          {details}
+          {priceLine("Stone only", pick.stone.price)}
+        </div>
+      )}
     </div>
   )
 }
@@ -268,12 +302,29 @@ export function FlowStoneRecommendations() {
   const flow = useFlow()
   const selectDiamond = useFlowSelectDiamond()
   const viewAll = useStudyViewAll()
-  const { variant, prefs, sim, matching, picks: flowPicks, matchedBy, href } = useStonePrefs()
+  const { variant, prefs, sim, matching, picks: flowPicks, matchedBy, href, setting } = useStonePrefs()
+  // Finalised flows (Figma "Stone Recommendations" step-by-step, 10286:16149): the study's headline tiles with ring
+  // totals, "Change preferences", the price box and the pick's own Quickview.
+  const final = isFinalFlow(flow?.base)
+  const headlines = !!flow?.study || final
   // The study's recommendations are the same in both flows: Test 2's order (biggest stone, best balance, top grades).
   const picks = useMemo(
-    () => (flow?.study ? [...flowPicks].sort((a, b) => STUDY_PICK_ORDER.indexOf(a.kind) - STUDY_PICK_ORDER.indexOf(b.kind)) : flowPicks),
-    [flowPicks, flow?.study],
+    () => (headlines ? [...flowPicks].sort((a, b) => STUDY_PICK_ORDER.indexOf(a.kind) - STUDY_PICK_ORDER.indexOf(b.kind)) : flowPicks),
+    [flowPicks, headlines],
   )
+  // Finalised flows: the swap lands on the panel's heading just under the sticky header, not the page top (Figma
+  // 10289:10660). On phones the panel sits under the gallery; on desktop it already starts at the top.
+  const panelRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!final || window.matchMedia("(min-width: 80rem)").matches) return
+    requestAnimationFrame(() => {
+      const el = panelRef.current
+      if (!el) return
+      const header = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--header-offset")) || 0
+      const bar = document.querySelector<HTMLElement>('[data-slot="stepper-bar"]')?.offsetHeight ?? 0
+      window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - header - bar - 16 })
+    })
+  }, [final])
   const opensQuickview = flow?.config.t31 !== "A"
   const toPdp = (id: string) => {
     navigate(flow ? flow.path(`${FLOW_ROUTES.diamond(id)}?from=recs`) : FLOW_ROUTES.diamond(id))
@@ -288,10 +339,23 @@ export function FlowStoneRecommendations() {
   return (
     <div data-variant={variant.id}>
       <StoneStepLayout prefs={prefs} size={selected?.stone.size ?? sim.size} gallery="full">
-        <StepIntro eyebrow={`Step ${stoneStep} of 3 · Stone`} title="Stone Recommendations" />
+        <div ref={panelRef} className="scroll-mt-(--header-offset)">
+          <StepIntro eyebrow={`Step ${stoneStep} of 3 · Stone`} title="Stone Recommendations" />
+          {final && (
+            <button
+              type="button"
+              onClick={() => navigate(href("preferences"))}
+              className="mt-6 flex h-6 cursor-pointer items-center gap-0.5 self-start type-label-xs text-primary underline"
+            >
+              <CaretLeftIcon className="size-4" />
+              Change preferences
+            </button>
+          )}
+        </div>
         <SectionDivider />
         {/* Figma 8173:187709: Edit preferences, then what the picks are ("Round Natural Diamonds"), over the tiles. */}
         <div className="flex flex-col gap-4.5">
+          {!final && (
           <button
             type="button"
             onClick={() => navigate(href("preferences"))}
@@ -300,6 +364,7 @@ export function FlowStoneRecommendations() {
             <CaretLeftIcon className="size-4" />
             Edit preferences
           </button>
+          )}
           <div className="flex flex-col gap-2">
             <h2 className="type-h4 text-primary">{picksHeading(prefs.type, effectiveShape(prefs), prefs.gem)}</h2>
             <Basis shopBy={matchedBy} sim={sim} />
@@ -316,11 +381,22 @@ export function FlowStoneRecommendations() {
                   onSelect={() => setSelectedKind(p.kind)}
                   onDetails={() => (opensQuickview ? setQuickview(p) : toPdp(p.stone.id))}
                   // The study's recommendations are the same in both flows: Test 2's headline tiles.
-                  headline={flow?.study ? pickHeadline(p, matchedBy === "size" || !sim.inBudget) : undefined}
+                  headline={headlines ? pickHeadline(p, matchedBy === "size" || !sim.inBudget) : undefined}
+                  withTotal={final}
                 />
               ))}
             </RadioGroup>
-            <RingSummaryBox stone={selected.stone} />
+            {final ? (
+              <PriceExplained
+                rows={[
+                  { label: "Setting", desc: `${setting.name.replace(/ Engagement Ring$/, "")}, ${setting.metal}`, price: formatPrice(setting.price) },
+                  { label: "Stone", desc: stoneTitle(selected.stone), price: formatPrice(selected.stone.price) },
+                ]}
+                total={formatPrice(setting.price + selected.stone.price)}
+              />
+            ) : (
+              <RingSummaryBox stone={selected.stone} />
+            )}
           </>
         ) : (
           <div className="flex flex-col gap-2 bg-bg-input-50 p-4">
@@ -341,7 +417,7 @@ export function FlowStoneRecommendations() {
       {/* The Diamond GLP's Quickview, for diamonds and gemstones (ring total = this setting + the stone). Selecting
           there picks the stone and moves on, as the page's Select button does; the full details page is Test 3. */}
       {/* Parts 2 and 3 of the full-flow study: the pick's own Quickview, saying why it was picked (Figma 8224:48249). */}
-      {flow?.study?.part === 2 || flow?.study?.part === 3 ? (
+      {flow?.study?.part === 2 || flow?.study?.part === 3 || final ? (
         <PickQuickview
           pick={quickview}
           nearSize={matchedBy === "size" || !sim.inBudget}
