@@ -1,3 +1,4 @@
+import type { Ref } from "react"
 import {
   CaretDownIcon,
   MapPinIcon,
@@ -165,12 +166,23 @@ export function DesktopFilterBar({
  * Mobile filter bar (Figma 7845:168558): fulfilment chips, a divider, then Filter & Sort and the
  * item count on one line.
  */
-export function MobileFilterBar({ listing, onOpenFilters, activeCount }: { listing: Listing; onOpenFilters: () => void; activeCount: number }) {
+export function MobileFilterBar({
+  listing,
+  onOpenFilters,
+  activeCount,
+  rowRef,
+}: {
+  listing: Listing
+  onOpenFilters: () => void
+  activeCount: number
+  /** The Filter & Sort row, e.g. for the bottom nav to swap in its own Filter & Sort once this scrolls away. */
+  rowRef?: Ref<HTMLDivElement>
+}) {
   return (
     <div className="flex flex-col gap-4 px-margin pt-6 pb-8 lg:hidden">
       <FulfilmentChips listing={listing} compact />
       <hr className="border-border-subtle" />
-      <div className="flex items-center justify-between gap-4">
+      <div ref={rowRef} className="flex items-center justify-between gap-4">
         <button type="button" onClick={onOpenFilters} className="flex cursor-pointer items-center gap-2 type-label-xs text-primary">
           <SlidersHorizontalIcon className="size-4" />
           Filter &amp; Sort{activeCount > 0 && ` (${activeCount})`}

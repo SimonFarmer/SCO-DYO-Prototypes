@@ -113,6 +113,13 @@ export interface BottomNavCta {
   onClick: () => void
   /** The page's own CTA; the bar swaps to `label` once it has scrolled out the top of the viewport. */
   watch: RefObject<HTMLElement | null>
+  /** An icon before the label (e.g. FadersHorizontal for Filter & Sort). */
+  icon?: Icon
+  /**
+   * The navigation slides back in as soon as the user scrolls up, even a little; scrolling down swaps back to the CTA
+   * (DYO Prototypes Refined, PLP Filter & Sort in nav, Figma 10186:171810).
+   */
+  revealOnScrollUp?: boolean
 }
 
 /** True once `ref`'s element has scrolled out the top of the viewport. */
@@ -133,6 +140,24 @@ function useScrolledPast(ref: RefObject<HTMLElement | null> | undefined) {
   return past
 }
 
+/** True while the user's latest scroll was upwards (past a few pixels of jitter); off unless `enabled`. */
+function useScrollingUp(enabled: boolean) {
+  const [up, setUp] = useState(false)
+  useEffect(() => {
+    if (!enabled) return
+    let lastY = window.scrollY
+    const update = () => {
+      const y = window.scrollY
+      if (Math.abs(y - lastY) < 4) return // ignore jitter
+      setUp(y < lastY)
+      lastY = y
+    }
+    window.addEventListener("scroll", update, { passive: true })
+    return () => window.removeEventListener("scroll", update)
+  }, [enabled])
+  return enabled && up
+}
+
 export function MobileBottomNav({
   cta,
   shopInTest = true,
@@ -143,7 +168,8 @@ export function MobileBottomNav({
 }) {
   const notInTest = useNotInTest()
   const flow = useFlow()
-  const showCta = useScrolledPast(cta?.watch)
+  const scrollingUp = useScrollingUp(!!cta?.revealOnScrollUp)
+  const showCta = useScrolledPast(cta?.watch) && !scrollingUp
   const [screen, setScreen] = useState<Screen | null>(null)
   const close = () => setScreen(null)
   const open = useOpenNavLink(close)
@@ -283,6 +309,7 @@ export function MobileBottomNav({
             )}
           >
             <Button className="flex-1" onClick={cta.onClick}>
+              {cta.icon && <cta.icon className="size-4" />}
               {cta.label}
             </Button>
             <ShopToggle open={false} onClick={!menuOn ? () => notInTest("Shop menu", "task") : shopInTest ? () => setScreen({ level: 1 }) : () => notInTest("Shop menu")} className="w-10" />

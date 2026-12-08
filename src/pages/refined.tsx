@@ -1,5 +1,5 @@
 import { Link } from "react-router"
-import { REFINED_STICKY_BASE, REFINED_ZOOM_BASE, REFINED_ZOOM_LG_BASE } from "@/flow/flow-context"
+import { REFINED_PLP_BASE, REFINED_STICKY_BASE, REFINED_ZOOM_BASE, REFINED_ZOOM_LG_BASE } from "@/flow/flow-context"
 import { useRingBuild } from "@/state/ring-build"
 
 /**
@@ -24,6 +24,17 @@ const PROTOTYPES = [
         // Zoomed further (248px in 200px), with a shorter "Preview: …" label centred (Figma 10207:189424).
         label: "Compact sticky image preview, zoomed further with centred label (mobile)",
         to: `${REFINED_ZOOM_LG_BASE}/part/2`,
+      },
+    ],
+  },
+  {
+    test: "Flow B: Accordion · Engagement Ring PLP",
+    links: [
+      {
+        // The study's part 1 start (the homepage, then the PLP): Filter & Sort swaps into the bottom nav once the
+        // on-page row scrolls away; scrolling up brings the navigation back (Figma 10186:171810).
+        label: "Filter & Sort in the bottom nav (mobile)",
+        to: `${REFINED_PLP_BASE}/part/1`,
       },
     ],
   },
